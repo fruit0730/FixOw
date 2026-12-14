@@ -2,17 +2,21 @@ package cn.classfruit.fixow;
 
 import android.app.Notification;
 import android.content.Context;
+import android.os.SystemClock;
+import android.service.notification.StatusBarNotification;
+import android.util.LruCache;
 
 import java.util.AbstractSet;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Set;
 
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
-/** HeySystemUI 2.0.0_713bc8f_240429。仅在 OWW212 包名和版本均匹配后安装。 */
+/** OWW211/212 A.142 的 HeySystemUI 2.0.0_713bc8f_240429。 */
 final class NotificationRules212 {
     private static final String COLLECTOR =
             "com.heytap.wearable.systemui.notification.service.NotificationCollectorService";
@@ -25,6 +29,7 @@ final class NotificationRules212 {
     private static final ThreadLocal<Frame> CURRENT = new ThreadLocal<>();
 
     static void install(ClassLoader loader) {
+        installWhitelist(loader);
         hook(loader, COLLECTOR, "onCreate", new XC_MethodHook() {
             @Override @SuppressWarnings("unchecked")
             protected void afterHookedMethod(MethodHookParam p) {
@@ -49,11 +54,87 @@ final class NotificationRules212 {
         hook(loader, "c.f.b.e.f.m.l", "p", Notification.class, new Ignore(HISTORY, "fixow_ntf_nomute"));
     }
 
+    private static void installWhitelist(ClassLoader loader) {
+        Withdrawal withdrawal = new Withdrawal();
+        hook(loader, COLLECTOR, "onNotificationRemoved", StatusBarNotification.class, withdrawal);
+        hook(loader, MANAGER, "a", String.class, int.class, String.class, String.class,
+                Notification.class, new XC_MethodHook() {
+                    @Override protected void afterHookedMethod(MethodHookParam p) {
+                        if (!p.hasThrowable() && p.args[4] != null) {
+                            withdrawal.enqueued((String) p.args[3]);
+                        }
+                    }
+                });
+        hook(loader, "c.f.b.e.f.o.b", "a", StatusBarNotification.class, new XC_MethodHook() {
+            @Override protected void afterHookedMethod(MethodHookParam p) {
+                if (!Boolean.FALSE.equals(p.getResult())) return;
+                String key = ((StatusBarNotification) p.args[0]).getKey();
+                if (Hook.on("fixow_bypass") || Hook.off("fixow_ntf_canpost")) {
+                    p.setResult(true);
+                } else if (withdrawal.permits(key, () -> hasActiveRecord(loader, key))) {
+                    p.setResult(true);
+                    XposedBridge.log("FixOw: A.142 allowed withdrawal of an existing notification");
+                }
+            }
+        });
+    }
+
+    private static boolean hasActiveRecord(ClassLoader loader, String key) {
+        try {
+            Class<?> type = XposedHelpers.findClass(MANAGER, loader);
+            Object manager = XposedHelpers.callStaticMethod(type, "g");
+            // h() 返回实际列表。厂商在同一列表锁内更新它，e() 读取原始 SBN key。
+            List<?> records = (List<?>) XposedHelpers.callMethod(manager, "h");
+            synchronized (records) {
+                for (Object record : records) {
+                    if (key.equals(XposedHelpers.callMethod(record, "e"))) return true;
+                }
+            }
+        } catch (RuntimeException | LinkageError t) {
+            XposedBridge.log(t);
+        }
+        return false;
+    }
+
+    interface ActiveRecord {
+        boolean exists();
+    }
+
+    static final class Withdrawal extends XC_MethodHook {
+        private final ThreadLocal<StatusBarNotification> current = new ThreadLocal<>();
+        // 投递与撤回共用厂商队列。保留短时间内已入队、但工作线程尚未插入列表的键。
+        private final LruCache<String, Long> pending = new LruCache<>(128);
+
+        void enqueued(String key) {
+            if (key != null) pending.put(key, SystemClock.elapsedRealtime());
+        }
+
+        boolean permits(String key, ActiveRecord record) {
+            StatusBarNotification removed = current.get();
+            if (removed == null || key == null || !key.equals(removed.getKey())) return false;
+            Long queued = pending.get(key);
+            return (queued != null && SystemClock.elapsedRealtime() - queued < 30_000) || record.exists();
+        }
+
+        @Override protected void beforeHookedMethod(MethodHookParam p) {
+            p.setObjectExtra("fixow_previous_withdrawal", current.get());
+            current.set((StatusBarNotification) p.args[0]);
+        }
+
+        @Override protected void afterHookedMethod(MethodHookParam p) {
+            StatusBarNotification removed = current.get();
+            if (removed != null) pending.remove(removed.getKey());
+            StatusBarNotification previous = (StatusBarNotification) p.getObjectExtra("fixow_previous_withdrawal");
+            if (previous == null) current.remove();
+            else current.set(previous);
+        }
+    }
+
     private static void hook(ClassLoader loader, String owner, String method, Object... args) {
         try {
             XposedHelpers.findAndHookMethod(owner, loader, method, args);
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: OWW212 notification hook failed " + owner + "." + method);
+            XposedBridge.log("FixOw: A.142 notification hook failed " + owner + "." + method);
             XposedBridge.log(t);
         }
     }

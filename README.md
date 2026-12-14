@@ -4,11 +4,11 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 
 > 仅供个人学习与研究使用。修改系统 UI 存在风险，请自行备份并可随时停用模块回滚。
 
-## OWW212 适配测试版
+## OWW211 / OWW212 A.142
 
-2.7 保持 versionCode 9。OWW212 仅适配 [A.142 的三个 APK 版本](docs/OWW212.md)，按应用单独核对，版本不同就跳过。已做静态核对和 Android 11 模拟测试，尚未在 OWW212 真机运行。OWW221 保留原映射。
+2.7 保持 versionCode 9。OWW211 和 OWW212 共用 [A.142 的三套应用映射](docs/OWW212.md)。FixOw 逐个核对系统应用版本，跳过版本不同的应用。OWW221 沿用原映射。
 
-OWW212 已接入四个默认关闭的通知选项。全放行包括包名白名单和系统通知黑名单。模式开关影响勿扰时的振动、游泳时的弹窗及睡眠或勿扰时的微信来电卡片。A.142 没有找到 OWW221 的静音位，对应开关改为“仅历史通知也弹窗”。摘腕开关只处理通知振动。详见 [OWW212 测试步骤](docs/OWW212.md#通知测试)。下文的混淆类名和资源 ID 以 OWW221 为准。
+两台 A.142 手表共用四个默认关闭的通知选项。全放行包括包名白名单和系统通知黑名单。模式开关影响勿扰时的振动、游泳时的弹窗及睡眠或勿扰时的微信来电卡片。A.142 没有找到 OWW221 的静音位，对应开关改为“仅历史通知也弹窗”。摘腕开关只处理通知振动。详见 [OWW212 测试步骤](docs/OWW212.md#通知测试)。下文的混淆类名和资源 ID 以 OWW221 为准。
 
 ## 功能
 
@@ -23,12 +23,15 @@ OWW212 已接入四个默认关闭的通知选项。全放行包括包名白名�
    - 锁屏 PIN 数字键盘
 4. **SystemUI 行为定制**（每项独立开关，**全部默认关闭**）：
    - 电源菜单四个条目（关机 / 重启 / 轻智能模式 / 紧急呼叫）各自可设为：跟随系统 / 仅解锁显示 / 仅锁屏显示 / 始终隐藏。这些规则只隐藏条目，保留系统本身的显示限制。
-   - 禁止执行关机动作（滑动到关机也不调用 `IPowerManager.shutdown`）
+   - 拦截电源菜单中的滑动关机。A.142 同时处理日常菜单、首次设置菜单，系统主动关机仍由系统负责
    - canPost 全放行（连系统 `notification_forbidden_list` 黑名单一起绕开）
    - OWW221 的勿扰 / 睡眠 / 运动 / 锁屏 / 学校模式不再拦截横幅与振动铃声（单点 `p5.g.b`）
    - 无视通知静音标记（OWW212 为仅历史通知也弹窗）、摘腕仍提醒、AOD 横幅不自动收起、超过 10s 的旧通知仍可显示、卖场模式不清空通知
    - 强开彩色 AOD、低电量进轻智能模式的提示不弹
-5. **可配置**（模块内 UI）：
+5. **系统框架兼容**（A.142）：
+   - **FuckPMS**（默认开）：跳过 A.142 在返回已安装应用列表前额外加的厂商运行时权限 `com.android.permission.GET_INSTALLED_APPS`；应用列表仍按 Android 原生的包可见性规则（`QUERY_ALL_PACKAGES` / `<queries>`）过滤。关闭后恢复 OPPO 的单独授权检查。
+   - **无线调试确认弹窗**：A.142 缺少 `WifiDebuggingActivity`，由 FixOw 在「设置」进程中补上网络确认弹窗。
+6. **可配置**（模块内 UI）：
    - 选择背景照片（取不到表盘的页面用这张照片做高斯模糊底）
    - 模糊强度（0–24）
    - 玻璃风格（浅色 / 深色 / 极简）
@@ -44,7 +47,7 @@ OWW212 已接入四个默认关闭的通知选项。全放行包括包名白名�
 ## 环境
 
 - 手表：OPPO Watch（OWW221 实测），Android 11，已 Root + Magisk + LSPosed
-- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`
+- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`；A.142 的无线调试确认弹窗需要 `com.android.settings`，FuckPMS 需要「系统框架」作用域（`system`）
 - 权限：安装后需授予 `WRITE_SECURE_SETTINGS`（用于保存配置）：
 
 ```bash
@@ -71,7 +74,7 @@ adb install -r FixOw.apk
 adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 ```
 
-在 LSPosed 中启用模块并勾选三个作用域包，然后重启 SystemUI / Launcher / 健康中心进程（或重启设备）。
+在 LSPosed 中启用模块并勾选三个作用域包，然后重启 SystemUI / Launcher / 健康中心进程（或重启设备）。A.142 的无线调试确认弹窗另需勾选「设置」；FuckPMS 另需勾选「系统框架」（作用域 `system`）并整机重启。
 
 ## 配置项（Settings.Secure）
 
@@ -79,6 +82,7 @@ adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 | --- | --- |
 | `fixow_bypass` | 通知白名单解除（默认 1） |
 | `fixow_icon` | 通知图标兜底（默认 1） |
+| `fixow_pms` | FuckPMS：A.142 忽略厂商读取应用列表权限检查（默认 1，需系统框架） |
 | `fixow_sw_tiles` | 控制中心磁贴玻璃（默认 1） |
 | `fixow_sw_bg` | 面板模糊背景（默认 1） |
 | `fixow_sw_notif` | 通知中心卡片玻璃（默认 1） |
@@ -111,6 +115,7 @@ SystemUI 行为开关默认全部关闭。玻璃 UI 除锁屏背景模糊外默�
 - 配置按需读取并监听变化，音量卡和音量条复用背景，玻璃渐变仅在尺寸或位置变化时重建。
 - PIN 数字键与锁屏背景分别控制。关闭后恢复模块改动过的背景，保留系统后来设置的新背景。
 - 电源菜单默认选项改名为“跟随系统”。选取大图时先降采样，再裁剪到 189×248。
+- A.142 新增「设置」作用域的无线调试网络确认弹窗，以及「系统框架」作用域的 FuckPMS：只跳过厂商的 `GET_INSTALLED_APPS` 检查，应用列表仍按 Android 原生包可见性过滤。
 
 ## License
 

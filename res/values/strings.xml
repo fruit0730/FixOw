@@ -21,13 +21,12 @@
     <string name="btn_pm_restart">重启：</string>
     <string name="btn_pm_smart">轻智能模式：</string>
     <string name="btn_pm_sos">紧急呼叫：</string>
-    <string name="sw_pm_nopoweroff">禁止执行关机</string>
+    <string name="sw_pm_nopoweroff">拦截电源菜单滑动关机</string>
     <string name="sw_aod_color">强制彩色 AOD</string>
     <string name="sw_norlowbatt">低电量提示不弹</string>
     <string name="hdr_glass">玻璃 UI（多数默认开）</string>
-    <string name="sw_glass_cc">控制中心液态玻璃（高斯模糊）</string>
     <string name="sw_tiles">控制中心磁贴玻璃</string>
-    <string name="sw_bg">面板模糊背景</string>
+    <string name="sw_bg">控制中心和通知中心模糊背景</string>
     <string name="sw_notif">通知中心卡片玻璃</string>
     <string name="sw_detail">通知详情卡片玻璃</string>
     <string name="sw_vol">音量条玻璃</string>
@@ -39,4 +38,6 @@
     <string name="btn_bg">选择背景照片</string>
     <string name="label_blur">模糊强度</string>
     <string name="btn_style">风格：浅色玻璃</string>
+    <string name="hdr_vendor">厂商权限（A.142，需系统框架）</string>
+    <string name="sw_pms">FuckPMS：忽略读取应用列表权限（默认开）</string>
 </resources>

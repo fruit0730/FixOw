@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
         bind0(R.id.sw_ntf_nomode, "fixow_ntf_nomode");
         bind0(R.id.sw_ntf_nomute, "fixow_ntf_nomute");
         bind0(R.id.sw_ntf_offwrist, "fixow_ntf_offwrist");
-        if (WatchProfile.CURRENT.oww212) {
+        if (WatchProfile.CURRENT.a142) {
             ((Switch) findViewById(R.id.sw_ntf_nomode)).setText(R.string.sw_ntf_nomode_212);
             ((Switch) findViewById(R.id.sw_ntf_nomute)).setText(R.string.sw_ntf_nomute_212);
             ((Switch) findViewById(R.id.sw_ntf_offwrist)).setText(R.string.sw_ntf_offwrist_212);
@@ -87,6 +87,13 @@ public class MainActivity extends Activity {
         bindCycle(R.id.btn_pm_sos, "fixow_pm_sos", getString(R.string.btn_pm_sos));
         bind0(R.id.sw_aod_color, "fixow_aod_color");
         bind0(R.id.sw_norlowbatt, "fixow_norlowbatt");
+        Switch swPms = findViewById(R.id.sw_pms);
+        swPms.setChecked(Settings.Secure.getInt(getContentResolver(), AppListPermission212.KEY, 1) == 1);
+        swPms.setOnCheckedChangeListener((b, v) -> write(AppListPermission212.KEY, v));
+        if (!WatchProfile.CURRENT.a142) {
+            swPms.setVisibility(android.view.View.GONE);
+            findViewById(R.id.tv_hdr_vendor).setVisibility(android.view.View.GONE);
+        }
 
         seedBg();
 
@@ -137,7 +144,7 @@ public class MainActivity extends Activity {
 
         Button test = findViewById(R.id.btn_test);
         test.setOnClickListener(v -> fireTest(this, false));
-        if (WatchProfile.CURRENT.oww212) {
+        if (WatchProfile.CURRENT.a142) {
             // 延时只保留应用上下文，锁屏或退出页面后不持有 Activity。
             Context app = getApplicationContext();
             Handler handler = new Handler(Looper.getMainLooper());
@@ -154,16 +161,29 @@ public class MainActivity extends Activity {
         }
 
         TextView status = findViewById(R.id.tv_status);
-        String profile = WatchProfile.CURRENT.oww212
-                ? "OWW212 · A.142 测试版。版本不匹配的系统应用会跳过。\n"
+        String profile = WatchProfile.CURRENT.a142
+                ? "OWW211 / OWW212 · A.142\n"
+                + versionStatus("HeySystemUI", WatchProfile.SYSUI)
+                + versionStatus("Launcher", WatchProfile.LAUNCHER)
+                + versionStatus("健康中心", WatchProfile.HEALTH)
+                + "无线调试确认弹窗需勾选「设置」；FuckPMS 需勾选「系统框架」并整机重启。\n"
                 + "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n"
                 + "长按「发送测试通知」可延时 10 秒，方便摘表。两次测试请间隔 4 秒。\n"
                 : "";
-        status.setText(profile + "作用域：HeySystemUI（白名单/通知规则/电源菜单）+ Launcher（图标兜底、控制中心玻璃）+ 健康中心。\n"
+        status.setText(profile + "请在 LSPosed 勾选三个作用域。HeySystemUI 对应通知规则、详情、音量和锁屏，Launcher 对应面板和磁贴，健康中心对应健康页面。\n"
                 + "SystemUI 行为默认关闭。玻璃 UI 除锁屏背景模糊外默认开启。\n"
-                + "新增 hook 需要 SystemUI/Launcher 重启后才会装载，改完开关若没反应请重启手表。\n"
-                + "若 Launcher 启动时关闭了通知中心卡片玻璃，开启后需重启 Launcher。\n"
+                + "首次勾选作用域或覆盖安装后重启手表。调整玻璃设置后重新打开对应界面即可查看。\n"
                 + "测试通知不带 largeIcon，用于验证图标兜底。");
+    }
+
+    private String versionStatus(String label, String pkg) {
+        try {
+            String version = getPackageManager().getPackageInfo(pkg, 0).versionName;
+            return label + " " + version + (WatchProfile.matchesA142(pkg, version)
+                    ? " · 版本匹配\n" : " · 版本不同，Hook 已跳过\n");
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return label + " · 找不到系统应用\n";
+        }
     }
 
     private static final String[] PM_MODES = {"跟随系统", "仅解锁显示", "仅锁屏显示", "始终隐藏"};

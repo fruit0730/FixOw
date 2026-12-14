@@ -27,6 +27,10 @@ public class XposedHelpers {
         return null;
     }
 
+    public static Object callStaticMethod(Class<?> owner, String methodName, Object... args) {
+        return null;
+    }
+
     public static boolean getBooleanField(Object obj, String fieldName) {
         return false;
     }

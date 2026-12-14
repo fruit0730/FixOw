@@ -1,7 +1,6 @@
 package cn.classfruit.fixow;
 
 import static org.junit.Assert.*;
-import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
 import android.app.Notification;
@@ -18,7 +17,9 @@ import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Looper;
+import android.os.Process;
 import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -30,7 +31,10 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowBuild;
+import org.robolectric.shadows.ShadowLooper;
+import org.robolectric.shadows.ShadowNotificationManager;
 import org.robolectric.shadows.ShadowSystemClock;
 
 import java.lang.reflect.*;
@@ -66,16 +70,20 @@ public class FixOwTest {
         throw new NoSuchMethodException(name);
     }
 
+    private static ShadowLooper mainLooperShadow() {
+        return Shadow.extract(Looper.getMainLooper());
+    }
+
     private void set(String key, int value) {
         Settings.Secure.putInt(resolver, key, value);
         resolver.notifyChange(Settings.Secure.getUriFor(key), null);
-        shadowOf(Looper.getMainLooper()).idle();
+        mainLooperShadow().idle();
     }
 
     @Test public void watchProfileAndResourceIsolation() {
         WatchProfile p = WatchProfile.CURRENT;
-        boolean is212 = "OWW212".equals(android.os.Build.MODEL);
-        assertEquals(is212, p.oww212);
+        boolean is212 = "OWW211".equals(android.os.Build.MODEL) || "OWW212".equals(android.os.Build.MODEL);
+        assertEquals(is212, p.a142);
         assertEquals(is212 ? 0x7f090260 : 0x7f0a02b7, p.watchFace);
         assertEquals(is212 ? 0x7f090178 : 0x7f0a01af, p.notificationPanel);
         assertEquals(is212 ? 0x7f09018f : 0x7f0901e3, p.shutdown);
@@ -93,17 +101,19 @@ public class FixOwTest {
     }
 
     @Test public void exactBuildChecks() {
-        assertTrue(WatchProfile.is212("OWW212", "", null));
-        assertTrue(WatchProfile.is212("Monaco for arm", "OWW212", ""));
-        assertTrue(WatchProfile.is212("", "", "OWW212_11_A.142"));
-        assertFalse(WatchProfile.is212("OWW221", "OWW221", "OWW221_11"));
-        assertFalse(WatchProfile.is212("OWW211", "", "OWW211_11_A.142"));
-        assertTrue(WatchProfile.matches212(WatchProfile.SYSUI, "2.0.0_713bc8f_240429"));
-        assertTrue(WatchProfile.matches212(WatchProfile.LAUNCHER, "3.0.0_96fb15e_260203"));
-        assertTrue(WatchProfile.matches212(WatchProfile.HEALTH, "3.0.2_e753748_240513"));
-        assertFalse(WatchProfile.matches212(WatchProfile.SYSUI, "3.0.0_96fb15e_260203"));
-        assertFalse(WatchProfile.matches212(WatchProfile.HEALTH, "3.0.2"));
-        assertFalse(WatchProfile.matches212(WatchProfile.LAUNCHER, null));
+        assertTrue(WatchProfile.isA142Family("OWW212", "", null));
+        assertTrue(WatchProfile.isA142Family("Monaco for arm", "OWW212", ""));
+        assertTrue(WatchProfile.isA142Family("", "", "OWW212_11_A.142"));
+        assertFalse(WatchProfile.isA142Family("OWW221", "OWW221", "OWW221_11"));
+        assertTrue(WatchProfile.isA142Family("OWW211", "", null));
+        assertTrue(WatchProfile.isA142Family("", "oww211", null));
+        assertTrue(WatchProfile.isA142Family("", "", "OWW211_11_A.142"));
+        assertTrue(WatchProfile.matchesA142(WatchProfile.SYSUI, "2.0.0_713bc8f_240429"));
+        assertTrue(WatchProfile.matchesA142(WatchProfile.LAUNCHER, "3.0.0_96fb15e_260203"));
+        assertTrue(WatchProfile.matchesA142(WatchProfile.HEALTH, "3.0.2_e753748_240513"));
+        assertFalse(WatchProfile.matchesA142(WatchProfile.SYSUI, "3.0.0_96fb15e_260203"));
+        assertFalse(WatchProfile.matchesA142(WatchProfile.HEALTH, "3.0.2"));
+        assertFalse(WatchProfile.matchesA142(WatchProfile.LAUNCHER, null));
     }
 
     @Test public void notificationSwitchesAndTestButtons() {
@@ -120,17 +130,17 @@ public class FixOwTest {
             assertEquals(0, Settings.Secure.getInt(resolver, keys[i], -1));
         }
         Switch mute = a.findViewById(R.id.sw_ntf_nomute);
-        boolean is212 = WatchProfile.CURRENT.oww212;
+        boolean is212 = WatchProfile.CURRENT.a142;
         assertEquals(a.getString(is212 ? R.string.sw_ntf_nomute_212 : R.string.sw_ntf_nomute), mute.getText());
         NotificationManager nm = a.getSystemService(NotificationManager.class);
         View history = a.findViewById(R.id.btn_test_history);
         assertEquals(is212 ? View.VISIBLE : View.GONE, history.getVisibility());
         a.findViewById(R.id.btn_test).performClick();
-        Notification normal = shadowOf(nm).getNotification(2);
+        Notification normal = Shadow.<ShadowNotificationManager>extract(nm).getNotification(2);
         assertFalse(normal.extras.containsKey("key_extra_just_in_history"));
         if (is212) {
             history.performClick();
-            Notification one = shadowOf(nm).getNotification(3);
+            Notification one = Shadow.<ShadowNotificationManager>extract(nm).getNotification(3);
             assertTrue(one.extras.getBoolean("key_extra_just_in_history"));
             assertFalse(one.extras.containsKey("key_extra_read"));
         }
@@ -139,17 +149,17 @@ public class FixOwTest {
     @Test public void delayedWristTestDoesNotFireEarlyOrTwice() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         View test = a.findViewById(R.id.btn_test);
-        assertEquals(WatchProfile.CURRENT.oww212, test.isLongClickable());
-        if (!WatchProfile.CURRENT.oww212) return;
+        assertEquals(WatchProfile.CURRENT.a142, test.isLongClickable());
+        if (!WatchProfile.CURRENT.a142) return;
         NotificationManager nm = a.getSystemService(NotificationManager.class);
         assertTrue(test.performLongClick());
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(3));
+        mainLooperShadow().idleFor(Duration.ofSeconds(3));
         assertTrue(test.performLongClick());
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9));
-        assertNull(shadowOf(nm).getNotification(2));
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1));
-        assertFalse(shadowOf(nm).getNotification(2).extras.containsKey("key_extra_just_in_history"));
-        assertNull(shadowOf(nm).getNotification(3));
+        mainLooperShadow().idleFor(Duration.ofSeconds(9));
+        assertNull(Shadow.<ShadowNotificationManager>extract(nm).getNotification(2));
+        mainLooperShadow().idleFor(Duration.ofSeconds(1));
+        assertFalse(Shadow.<ShadowNotificationManager>extract(nm).getNotification(2).extras.containsKey("key_extra_just_in_history"));
+        assertNull(Shadow.<ShadowNotificationManager>extract(nm).getNotification(3));
     }
 
     private static void installRules() throws Exception {
@@ -166,7 +176,7 @@ public class FixOwTest {
 
     @Test public void packageRuleDoesNotEraseOrFreezeForbiddenList() throws Exception {
         installRules();
-        boolean is212 = WatchProfile.CURRENT.oww212;
+        boolean is212 = WatchProfile.CURRENT.a142;
         assertEquals(is212, XposedHelpers.hooks.containsKey("c.f.b.e.a.e.b.b"));
         assertEquals(!is212, XposedHelpers.hooks.containsKey("y2.b.c"));
         XC_MethodHook allow = XposedHelpers.hooks.get(is212 ? "c.f.b.e.f.o.b.a" : "w4.y.b");
@@ -286,6 +296,32 @@ public class FixOwTest {
         assertTrue(blocked(HISTORY));
     }
 
+    @Test public void withdrawalKeepsPreviouslyDeliveredNotificationsRemovable() throws Throwable {
+        NotificationRules212.Withdrawal withdrawal = new NotificationRules212.Withdrawal();
+        StatusBarNotification first = statusNotification(2);
+        StatusBarNotification second = statusNotification(3);
+        MethodHookParam remove = new MethodHookParam();
+        remove.args = new Object[]{first};
+        withdrawal.enqueued(first.getKey());
+        assertFalse(withdrawal.permits(first.getKey(), () -> true));
+        withdrawal.beforeHookedMethod(remove);
+        try {
+            assertTrue(withdrawal.permits(first.getKey(), () -> false));
+            assertFalse(withdrawal.permits(second.getKey(), () -> true));
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(31));
+            assertFalse(withdrawal.permits(first.getKey(), () -> false));
+            assertTrue(withdrawal.permits(first.getKey(), () -> true));
+        } finally {
+            withdrawal.afterHookedMethod(remove);
+        }
+        assertFalse(withdrawal.permits(first.getKey(), () -> true));
+    }
+
+    private static StatusBarNotification statusNotification(int id) {
+        return new StatusBarNotification("example.app", "example.app", id, null,
+                Process.myUid(), 0, 0, new Notification(), Process.myUserHandle(), 1000);
+    }
+
     @Test public void perKeyCache() throws Exception {
         assertEquals(16, call("blurRadius"));
         Map<?, ?> cfg = (Map<?, ?>) field(Hook.class, "CFG").get(null);
@@ -351,6 +387,56 @@ public class FixOwTest {
         assertNotSame(second, view.getBackground());
         call("restoreBg", view);
         assertNull(view.getBackground());
+    }
+
+    @Test public void detailRestoresTheLatestSystemBackgroundWhenDisabled() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout card = new FrameLayout(activity);
+        View scrim = new View(activity);
+        scrim.setId(WatchProfile.CURRENT.detailBackground);
+        card.addView(scrim);
+        activity.setContentView(card);
+        ColorDrawable oemScrim = new ColorDrawable(0xFF000000);
+        scrim.setBackground(oemScrim);
+        set("fixow_sw_detail", 1);
+        call("styleDetail", card);
+        Drawable lightGlass = card.getBackground();
+        assertTrue(lightGlass instanceof Hook.GlassDrawable);
+        assertNotSame(oemScrim, scrim.getBackground());
+        ColorDrawable updatedScrim = new ColorDrawable(0xFF444444);
+        scrim.setBackground(updatedScrim);
+        set("fixow_style", 1);
+        call("styleDetail", card);
+        Drawable darkGlass = card.getBackground();
+        assertNotSame(lightGlass, darkGlass);
+        assertNotEquals(((Paint) field(Hook.GlassDrawable.class, "fill").get(lightGlass)).getColor(),
+                ((Paint) field(Hook.GlassDrawable.class, "fill").get(darkGlass)).getColor());
+        set("fixow_sw_detail", 0);
+        call("styleDetail", card);
+        assertNull(card.getBackground());
+        assertSame(updatedScrim, scrim.getBackground());
+    }
+
+    @Test public void zeroBlurLeavesTheSelectedImageUnchanged() throws Exception {
+        Bitmap original = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888);
+        assertSame(original, call("blur", original, 0));
+    }
+
+    @Test public void a142TileSwitchesStayIndependentWhenVendorIdsMatch() throws Exception {
+        View square = new View(RuntimeEnvironment.getApplication());
+        View wide = new View(RuntimeEnvironment.getApplication());
+        square.setId(0x7f090224);
+        wide.setId(square.getId());
+        square.layout(0, 0, 100, 100);
+        wide.layout(0, 0, 180, 100);
+        set("fixow_sw_tiles", 1);
+        set("fixow_sw_vol", 0);
+        assertEquals(true, call("glassTileEnabled", square));
+        assertEquals(false, call("glassTileEnabled", wide));
+        set("fixow_sw_tiles", 0);
+        set("fixow_sw_vol", 1);
+        assertEquals(false, call("glassTileEnabled", square));
+        assertEquals(true, call("glassTileEnabled", wide));
     }
 
     @Test public void keyboardRestoresOnlyOwnedChanges() throws Exception {
@@ -443,7 +529,7 @@ public class FixOwTest {
         assertNotSame(first, active());
         waitForResult();
         resolver.notifyChange(Settings.Secure.getUriFor("fixow_bg"), null);
-        shadowOf(Looper.getMainLooper()).idle();
+        mainLooperShadow().idle();
         assertNull(active());
     }
 
@@ -454,7 +540,7 @@ public class FixOwTest {
         while (result.get(request) == null) {
             if (System.nanoTime() > deadline) fail("worker timeout");
             Thread.sleep(5);
-            shadowOf(Looper.getMainLooper()).idle();
+            mainLooperShadow().idle();
             assertSame(request, active());
         }
     }
@@ -518,7 +604,7 @@ public class FixOwTest {
         View panel = new View(a);
         a.setContentView(panel);
         Settings.Secure.putString(resolver, "fixow_bg", photo(96));
-        shadowOf(Looper.getMainLooper()).idle();
+        mainLooperShadow().idle();
         call("on", "fixow_sw_bg");
         Class<?> type = Class.forName("cn.classfruit.fixow.Hook$Backdrop");
         Constructor<?> ctor = type.getDeclaredConstructor(int.class, int.class);

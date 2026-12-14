@@ -1,0 +1,106 @@
+package cn.classfruit.fixow;
+
+import static org.junit.Assert.*;
+
+import android.content.ContentResolver;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.Switch;
+
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XC_MethodHook.MethodHookParam;
+import de.robv.android.xposed.XposedHelpers;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowBuild;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 30)
+public class AppListPermissionTest {
+    private ContentResolver resolver;
+
+    @Before
+    public void setup() throws Exception {
+        ShadowBuild.setModel(System.getProperty("fixow.test.model", "OWW221"));
+        resolver = RuntimeEnvironment.getApplication().getContentResolver();
+        XposedHelpers.hooks.clear();
+        Field context = AppListPermission212.class.getDeclaredField("sContext");
+        context.setAccessible(true);
+        context.set(null, null);
+        Field enabled = AppListPermission212.class.getDeclaredField("sEnabled");
+        enabled.setAccessible(true);
+        enabled.setBoolean(null, true);
+        Field expires = AppListPermission212.class.getDeclaredField("sExpires");
+        expires.setAccessible(true);
+        expires.setLong(null, 0);
+    }
+
+    private static void invoke(XC_MethodHook hook, MethodHookParam param) throws Exception {
+        Method before = XC_MethodHook.class.getDeclaredMethod(
+                "beforeHookedMethod", MethodHookParam.class);
+        before.setAccessible(true);
+        before.invoke(hook, param);
+    }
+
+    @Test
+    public void bypassIsScopedToTheVendorPermissionAndCanBeDisabled() throws Exception {
+        AppListPermission212.install(null);
+        String service = "com.android.server.pm.permission.PermissionManagerService";
+        boolean a142 = WatchProfile.CURRENT.a142;
+        assertEquals(a142, XposedHelpers.hooks.containsKey(service + ".checkUidPermission"));
+        assertEquals(a142, XposedHelpers.hooks.containsKey(service + ".checkPermission"));
+        if (!a142) return;
+
+        Field context = AppListPermission212.class.getDeclaredField("sContext");
+        context.setAccessible(true);
+        context.set(null, RuntimeEnvironment.getApplication());
+
+        XC_MethodHook hook = XposedHelpers.hooks.get(service + ".checkUidPermission");
+        MethodHookParam grant = new MethodHookParam();
+        grant.args = new Object[]{AppListPermission212.PERMISSION, 10123};
+        invoke(hook, grant);
+        assertEquals(PackageManager.PERMISSION_GRANTED, ((Integer) grant.getResult()).intValue());
+
+        MethodHookParam other = new MethodHookParam();
+        other.args = new Object[]{"android.permission.READ_EXTERNAL_STORAGE", 10123};
+        invoke(hook, other);
+        assertNull(other.getResult());
+
+        Settings.Secure.putInt(resolver, AppListPermission212.KEY, 0);
+        Field expires = AppListPermission212.class.getDeclaredField("sExpires");
+        expires.setAccessible(true);
+        expires.setLong(null, 0);
+        XC_MethodHook permissionHook = XposedHelpers.hooks.get(service + ".checkPermission");
+        MethodHookParam denied = new MethodHookParam();
+        denied.args = new Object[]{AppListPermission212.PERMISSION, "cn.classfruit.fixow", 10123};
+        invoke(permissionHook, denied);
+        assertNull(denied.getResult());
+    }
+
+    @Test
+    public void switchDefaultsOnAndOnlyShowsForA142() {
+        Settings.Secure.putInt(resolver, AppListPermission212.KEY, 1);
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        Switch sw = activity.findViewById(R.id.sw_pms);
+        boolean a142 = WatchProfile.CURRENT.a142;
+        assertEquals(a142 ? View.VISIBLE : View.GONE, sw.getVisibility());
+        assertEquals(a142 ? View.VISIBLE : View.GONE,
+                activity.findViewById(R.id.tv_hdr_vendor).getVisibility());
+        if (!a142) return;
+        assertTrue(sw.isChecked());
+        sw.performClick();
+        assertEquals(0, Settings.Secure.getInt(resolver, AppListPermission212.KEY, -1));
+        sw.performClick();
+        assertEquals(1, Settings.Secure.getInt(resolver, AppListPermission212.KEY, -1));
+    }
+}
