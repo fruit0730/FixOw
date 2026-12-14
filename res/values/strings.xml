@@ -40,4 +40,9 @@
     <string name="btn_style">风格：浅色玻璃</string>
     <string name="hdr_vendor">厂商权限（A.142，需系统框架）</string>
     <string name="sw_pms">FuckPMS：忽略读取应用列表权限（默认开）</string>
+    <string name="media_projection_dialog_text">%s will have access to all of the information that is visible on your screen or played from your device while recording or casting. This includes information such as passwords, payment details, photos, messages, and audio that you play.</string>
+    <string name="media_projection_dialog_service_text">The service providing this function will have access to all of the information that is visible on your screen or played from your device while recording or casting. This includes information such as passwords, payment details, photos, messages, and audio that you play.</string>
+    <string name="media_projection_dialog_service_title">Start recording or casting?</string>
+    <string name="media_projection_dialog_title">Start recording or casting with %s?</string>
+    <string name="media_projection_action_text">Start now</string>
 </resources>

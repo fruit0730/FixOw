@@ -31,6 +31,8 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 5. **系统框架兼容**（A.142）：
    - **FuckPMS**（默认开）：跳过 A.142 在返回已安装应用列表前额外加的厂商运行时权限 `com.android.permission.GET_INSTALLED_APPS`；应用列表仍按 Android 原生的包可见性规则（`QUERY_ALL_PACKAGES` / `<queries>`）过滤。关闭后恢复 OPPO 的单独授权检查。
    - **无线调试确认弹窗**：A.142 缺少 `WifiDebuggingActivity`，由 FixOw 在「设置」进程中补上网络确认弹窗。
+   - **所有文件访问设置页**：A.142 仍保留原生“所有文件访问”页面，但两个 activity 被设为 `exported=false`；FixOw 只在 system_server 放行这两个原生页面的外部启动，应用调用标准 `MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` 会直接打开原生页面，不再被拒或闪退。
+   - **媒体投影授权页（录屏 / 投屏 / 截屏）**：A.142 没有 `com.android.systemui`，框架的 `MediaProjectionPermissionActivity` 缺失，使用 MediaProjection 的第三方应用会闪退；FixOw 移植了 AOSP 的授权对话框和布局/文案，并在 system_server 只把缺失的组件重定向到这个 Activity，应用走标准 `createScreenCaptureIntent()` 流程即可弹出原生风格授权框。
 6. **可配置**（模块内 UI）：
    - 选择背景照片（取不到表盘的页面用这张照片做高斯模糊底）
    - 模糊强度（0–24）
@@ -47,7 +49,7 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 ## 环境
 
 - 手表：OPPO Watch（OWW221 实测），Android 11，已 Root + Magisk + LSPosed
-- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`；A.142 的无线调试确认弹窗需要 `com.android.settings`，FuckPMS 需要「系统框架」作用域（`system`）
+- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`；A.142 的无线调试确认弹窗需要 `com.android.settings`，FuckPMS、所有文件访问设置页和媒体投影授权页需要「系统框架」作用域（`system`）；所有文件访问设置页的开关还需要「设置」（`com.android.settings`）作用域
 - 权限：安装后需授予 `WRITE_SECURE_SETTINGS`（用于保存配置）：
 
 ```bash
@@ -74,7 +76,7 @@ adb install -r FixOw.apk
 adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 ```
 
-在 LSPosed 中启用模块并勾选三个作用域包，然后重启 SystemUI / Launcher / 健康中心进程（或重启设备）。A.142 的无线调试确认弹窗另需勾选「设置」；FuckPMS 另需勾选「系统框架」（作用域 `system`）并整机重启。
+在 LSPosed 中启用模块并勾选三个作用域包，然后重启 SystemUI / Launcher / 健康中心进程（或重启设备）。A.142 的无线调试确认弹窗另需勾选「设置」；FuckPMS、所有文件访问设置页和媒体投影授权页另需勾选「系统框架」（作用域 `system`）并整机重启；所有文件访问设置页的开关另需「设置」作用域。
 
 ## 配置项（Settings.Secure）
 
@@ -116,6 +118,8 @@ SystemUI 行为开关默认全部关闭。玻璃 UI 除锁屏背景模糊外默�
 - PIN 数字键与锁屏背景分别控制。关闭后恢复模块改动过的背景，保留系统后来设置的新背景。
 - 电源菜单默认选项改名为“跟随系统”。选取大图时先降采样，再裁剪到 189×248。
 - A.142 新增「设置」作用域的无线调试网络确认弹窗，以及「系统框架」作用域的 FuckPMS：只跳过厂商的 `GET_INSTALLED_APPS` 检查，应用列表仍按 Android 原生包可见性过滤。
+- 同一「系统框架」作用域会放行原生「所有文件访问」设置页的外部启动，修复应用请求该权限时被 exported 检查拒绝并闪退的问题。
+- A.142 补回 MediaProjection 授权弹窗（移植 AOSP 的 `MediaProjectionPermissionActivity` 及其布局/图标/中英文案），修复第三方录屏、投屏和基于 MediaProjection 的截屏应用闪退。
 
 ## License
 

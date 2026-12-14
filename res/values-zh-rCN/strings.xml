@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="media_projection_dialog_text">在录制或投射内容时，%s将可获取您屏幕上显示或设备中播放的所有信息，其中包括密码、付款明细、照片、消息以及您播放的音频等信息。</string>
+    <string name="media_projection_dialog_service_text">在录制或投射内容时，提供此功能的服务将可获取您屏幕上显示或设备中播放的所有信息，其中包括密码、付款明细、照片、消息以及您播放的音频等信息。</string>
+    <string name="media_projection_dialog_service_title">要开始录制或投射内容吗？</string>
+    <string name="media_projection_dialog_title">要开始使用%s录制或投射内容吗？</string>
+    <string name="media_projection_action_text">立即开始</string>
+</resources>

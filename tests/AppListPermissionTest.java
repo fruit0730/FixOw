@@ -2,7 +2,10 @@ package cn.classfruit.fixow;
 
 import static org.junit.Assert.*;
 
+import android.content.ComponentName;
 import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.View;
@@ -85,6 +88,48 @@ public class AppListPermissionTest {
         denied.args = new Object[]{AppListPermission212.PERMISSION, "cn.classfruit.fixow", 10123};
         invoke(permissionHook, denied);
         assertNull(denied.getResult());
+    }
+
+    @Test
+    public void nativeAllFilesPagesAreReopenedOnlyForTheirIntents() {
+        assertTrue(AllFilesAccess212.allows(allFilesArgs(
+                "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+                "com.android.settings", "com.android.settings.Settings$AppManageExternalStorageActivity")));
+        assertTrue(AllFilesAccess212.allows(allFilesArgs(
+                "android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION",
+                "com.android.settings", "com.android.settings.Settings$ManageExternalStorageActivity")));
+        assertFalse(AllFilesAccess212.allows(allFilesArgs(
+                "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+                "com.android.settings", "com.android.settings.Settings$ManageExternalStorageActivity")));
+        assertFalse(AllFilesAccess212.allows(allFilesArgs(
+                "android.settings.APPLICATION_DETAILS_SETTINGS",
+                "com.android.settings", "com.android.settings.Settings$AppManageExternalStorageActivity")));
+        assertFalse(AllFilesAccess212.allows(allFilesArgs(
+                "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION",
+                "com.example", "com.android.settings.Settings$AppManageExternalStorageActivity")));
+        assertFalse(AllFilesAccess212.allows(null));
+    }
+
+    private static Object[] allFilesArgs(String action, String pkg, String name) {
+        Intent intent = new Intent(action);
+        ActivityInfo info = new ActivityInfo();
+        info.packageName = pkg;
+        info.name = name;
+        return new Object[]{intent, info};
+    }
+
+    @Test
+    public void mediaProjectionRedirectMatcherIsExact() {
+        assertTrue(MediaProjection212.isMissingComponent(new ComponentName(
+                "com.android.systemui",
+                "com.android.systemui.media.MediaProjectionPermissionActivity")));
+        assertFalse(MediaProjection212.isMissingComponent(new ComponentName(
+                "com.android.systemui",
+                "com.android.systemui.media.OtherActivity")));
+        assertFalse(MediaProjection212.isMissingComponent(new ComponentName(
+                "com.heytap.wearable.systemui",
+                "com.android.systemui.media.MediaProjectionPermissionActivity")));
+        assertFalse(MediaProjection212.isMissingComponent(null));
     }
 
     @Test

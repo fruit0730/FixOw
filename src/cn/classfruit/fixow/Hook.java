@@ -77,10 +77,13 @@ public class Hook implements IXposedHookLoadPackage {
         String pkg = lp.packageName;
         if ("android".equals(pkg)) {
             AppListPermission212.install(lp.classLoader);
+            AllFilesAccess212.install(lp.classLoader);
+            MediaProjection212.install(lp.classLoader);
             return;
         }
         if ("com.android.settings".equals(pkg)) {
             WirelessDebugging212.install(lp.classLoader);
+            AllFilesSettings212.install(lp.classLoader);
             return;
         }
         if (!SYSUI.equals(pkg) && !LAUNCHER.equals(pkg) && !HEALTH.equals(pkg)) return;
