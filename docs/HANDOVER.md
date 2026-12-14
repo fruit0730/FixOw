@@ -1,12 +1,14 @@
 # FixOw 交接文档
 
+> 本页记录 OWW221。OWW212 A.142 的应用版本、已知限制和实机验证步骤见 [OWW212.md](OWW212.md)。
+
 面向下一个接手的人。适用设备：OPPO Watch（OWW221，Android 11 / ColorOS Watch 5.0，378×496，armeabi-v7a，已 Root + Magisk + LSPosed）。
 
 ## 0. 一句话
 
 FixOw 是一个 LSPosed 模块（包名 `cn.classfruit.fixow`）：解除 HeySystemUI 的通知包名白名单、给缺图标的通知补应用图标，把控制中心/通知/音量/健康中心/锁屏等界面改成 X2 风格白玻璃，另有一组 SystemUI 行为定制（电源菜单逐条目分叉、勿扰/运动模式拦截、静音位、AOD、卖场模式等）；每一项都有独立开关。
 
-**当前设备状态（2026-11-22 用户要求）**：玻璃 UI 全部开关已置 0、Magisk 守护模块已放 `disable` 且循环已 kill，只保留通知白名单 + 图标兜底。理由是避免主动重启 SystemUI 触发 OEM 看门狗。模块版本 v2.4（versionCode 6）。
+**历史设备状态（2026-11-22 用户要求）**：玻璃 UI 全部开关已置 0、Magisk 守护模块已放 `disable` 且循环已 kill，只保留通知白名单 + 图标兜底。理由是避免主动重启 SystemUI 触发 OEM 看门狗。模块版本 v2.4（versionCode 6）。
 
 仓库：https://github.com/fruit0730/FixOw （MIT）
 
@@ -74,7 +76,7 @@ LSPosed 把启用状态存 `/data/adb/lspd/config/modules_config.db`（WAL 模�
 - 每 60s `pidof lspd`，缺失则启动 LSPosed daemon，等待 6s 后 kill SystemUI/Launcher/HealthCenter，让它们重启并重新注入 hook（LSPosed 只在进程启动时注入）。
 - 平时开销≈每分钟一次 pidof；只恢复，不阻止被杀。
 - 关闭：`touch /data/adb/modules/fixow_guard/disable` 后重启，或 `pkill -f fixow_guard/service.sh`；删除目录即卸载。
-- **当前设备状态：已放 `disable` 并 kill 循环**（2026-11-22 用户要求"免得崩 systemui"）。主动 kill UI 进程会让 OEM 看门狗有机会累积成整机重启（`ro.boot.bootreason=reboot,systemui_reboot` 也可能是用户自己用电源菜单「重启」产生的，两者要区分：`y5.p.C()` 调 `IPowerManager.reboot(false,"systemui_reboot",false)`，所以这个 bootreason 本身不代表崩溃）。
+- **历史设备状态：已放 `disable` 并 kill 循环**（2026-11-22 用户要求"免得崩 systemui"）。主动 kill UI 进程会让 OEM 看门狗有机会累积成整机重启（`ro.boot.bootreason=reboot,systemui_reboot` 也可能是用户自己用电源菜单「重启」产生的，两者要区分：`y5.p.C()` 调 `IPowerManager.reboot(false,"systemui_reboot",false)`，所以这个 bootreason 本身不代表崩溃）。
 
 ## 6. Hook 清单
 
@@ -140,7 +142,7 @@ LSPosed 把启用状态存 `/data/adb/lspd/config/modules_config.db`（WAL 模�
 | `fixow_bg` | 内置图 | 背景照片（Base64 JPEG，189×248） |
 | `fixow_blur` | 16 | 模糊强度 0–24 |
 | `fixow_style` | 0 | 0 浅色 / 1 深色 / 2 极简 |
-| `fixow_pm_shutdown` | 0 | 电源菜单「关机」：0 始终显示 / 1 仅解锁 / 2 仅锁屏 / 3 始终隐藏 |
+| `fixow_pm_shutdown` | 0 | 电源菜单「关机」：0 跟随系统 / 1 仅解锁 / 2 仅锁屏 / 3 始终隐藏 |
 | `fixow_pm_restart` | 0 | 同上，「重启」 |
 | `fixow_pm_smart` | 0 | 同上，「轻智能模式」（`lightweight_smart_mode`，代码里叫 wristband） |
 | `fixow_pm_sos` | 0 | 同上，「紧急呼叫」 |
@@ -155,16 +157,16 @@ LSPosed 把启用状态存 `/data/adb/lspd/config/modules_config.db`（WAL 模�
 | `fixow_aod_color` | **0** | 强开彩色 AOD |
 | `fixow_norlowbatt` | **0** | 低电量进轻智能模式的提示不弹 |
 
-电源菜单四个条目在 UI 上是**循环按钮**（点一下换一档，值 0–3），不是开关；其余新增项是开关，**全部默认 0（关闭）**，玻璃 UI 那组也默认关闭。
+电源菜单四个条目使用循环按钮（值 0–3），只在系统允许显示时进一步限制可见性。SystemUI 行为开关默认关闭。玻璃 UI 中仅锁屏背景模糊默认关闭。
 
-Hook 进程内对 Settings 做了 1 秒缓存（`cfg()`），避免每帧读取。
+2.7 起，每个进程按需读取对应配置键，使用 `ContentObserver` 监听变化。缓存最多保留 30 秒，监听注册失败时缩短至 1 秒。
 
 ## 8. 实现要点与坑
 
 1. **LSPosed 这版取不到 `AndroidAppHelper`**（内部包名重映射缺类）→ 用反射 `ActivityThread.currentApplication()` 拿 Context。
 2. **构造器 hook 会 `NoSuchMethodError`**（如 QuickCenterView `<init>(Context)`）→ 改挂非构造方法（setWorkspace / onAttachedToWindow / 初始化方法）。
 3. **BitmapShader 必须 setLocalMatrix 缩放**，否则模糊图只画在左上角（曾踩）。
-4. **背景来源**：优先截当前表盘（launcher 自己的 View），做黑屏检测，过暗则回落到预设照片；`sLastWf`/`sBgCache`/`sPhotoCache` 做缓存。模糊计算放后台线程，避免打开面板卡顿。
+4. **背景来源**：控制中心和通知中心共用 `sBackdrop`，成功或进行中的请求最多复用 30 秒。只在主线程截图，后台单线程做黑屏检测和模糊，失败时使用预设照片。收到照片、风格、强度或背景开关的变更通知后使请求失效，旧结果不会回写。
 5. **不要跳过原 onDraw**（音量卡/音量条）——原绘制里有跟手/阻尼状态，跳过会导致"灵敏度不对"。正确做法：把原背景色字段置 0（`c`、`d`）或只设玻璃背景，让原绘制继续跑。
 6. **音量卡**：`LauncherToggleButton` 字段 `i` 是填充像素宽，`c` 选中色、`d` 未选中色，`e` 图标，`h` 可用位。改 x2 样式：c/d 置 0 + 玻璃底 + 按 `i` 画白填充；关闭开关时用 WeakHashMap 快照还原原背景与 c/d。
 7. **通知卡片会刷新**：只在弹出时贴玻璃会"变回去"，已挂 `ViewGroup.addView` 重贴（id `cl_item` / `slideLayout`）。
@@ -198,12 +200,12 @@ Hook 进程内对 Settings 做了 1 秒缓存（`cfg()`），避免每帧读取�
 ### 代码里已消除的异常开销（v2.5/v2.6）
 
 1. **`LauncherToggleButton.onDraw` 的关闭路径每帧白干**：原来先 `inStatusPanel(v)` 走到根（约 8 层 `getId()`），再查开关，关掉时还要 `restoreTile(v)`。现在顺序改成"先查开关，且只有该 View 确实在快照表里才还原"，关闭态每帧只剩一次 HashMap 查找。
-2. **`android.view.ViewGroup.addView(View)` 是框架级 hook**（launcher 进程内每一次 addView 都要过 LSPosed 分发 + 参数装箱），是结构性开销里最大的一项。改成**启动时开关为开才安装**；代价：从关到开需要 Launcher 重启，模块页面已写明。
+2. **`android.view.ViewGroup.addView(View)` 是框架级 hook**（launcher 进程内每一次 addView 都要过 LSPosed 分发 + 参数装箱），是结构性开销里最大的一项。改成**启动时开关为开才安装**；代价：若启动时为关，开启后需要 Launcher 重启，模块页面已写明。
 3. **`android.view.WindowManagerImpl.addView` 全局 hook 已删**：它只为抓 `GlobalWindowContainerView` 存进 `sGlobalContainer`，而那个字段**没有任何读取方**——每次加窗口（toast/对话框/IME/面板）都做一次 `getClass().getName().endsWith()` 字符串比较，还把 View 强引用永久留住（潜在泄漏）。
 4. **音量宽卡每帧 `new Path()`**：改为复用静态 `CLIP_PATH`/`CLIP_RECT`，消除持续垃圾与 GC 压力。
 5. **图标缓存无界**：`ICONS` 原来是 `HashMap<String,Bitmap>`，每个发过通知的应用留一张位图（自适应图标转位图约 216×216≈180KB），装得多就能堆到几十 MB。改成 `LruCache`，按 `getAllocationByteCount()` 计，上限 4MB。
 
-无服务、无定时器、无 wakelock；设置读取 1 秒缓存；模糊计算在后台线程并按 blur/style 缓存。
+2.7 的面板模糊线程空闲 30 秒后退出。没有常驻服务、轮询定时器或 wakelock。上方实测数据仅适用于标注的历史版本。
 
 ## 10. 回滚
 

@@ -4,11 +4,16 @@ import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.net.Uri;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.util.Base64;
 import android.widget.Button;
@@ -67,6 +72,11 @@ public class MainActivity extends Activity {
         bind0(R.id.sw_ntf_nomode, "fixow_ntf_nomode");
         bind0(R.id.sw_ntf_nomute, "fixow_ntf_nomute");
         bind0(R.id.sw_ntf_offwrist, "fixow_ntf_offwrist");
+        if (WatchProfile.CURRENT.oww212) {
+            ((Switch) findViewById(R.id.sw_ntf_nomode)).setText(R.string.sw_ntf_nomode_212);
+            ((Switch) findViewById(R.id.sw_ntf_nomute)).setText(R.string.sw_ntf_nomute_212);
+            ((Switch) findViewById(R.id.sw_ntf_offwrist)).setText(R.string.sw_ntf_offwrist_212);
+        }
         bind0(R.id.sw_ntf_keepopen, "fixow_ntf_keepopen");
         bind0(R.id.sw_ntf_stale, "fixow_ntf_stale");
         bind0(R.id.sw_ntf_nosellclear, "fixow_ntf_nosellclear");
@@ -126,33 +136,54 @@ public class MainActivity extends Activity {
         });
 
         Button test = findViewById(R.id.btn_test);
-        test.setOnClickListener(v -> fireTest());
+        test.setOnClickListener(v -> fireTest(this, false));
+        if (WatchProfile.CURRENT.oww212) {
+            // 延时只保留应用上下文，锁屏或退出页面后不持有 Activity。
+            Context app = getApplicationContext();
+            Handler handler = new Handler(Looper.getMainLooper());
+            Runnable delayedTest = () -> fireTest(app, false);
+            test.setOnLongClickListener(v -> {
+                handler.removeCallbacks(delayedTest);
+                handler.postDelayed(delayedTest, 10_000);
+                Toast.makeText(app, "10 秒后发通知，现在可以摘表", Toast.LENGTH_SHORT).show();
+                return true;
+            });
+            Button history = findViewById(R.id.btn_test_history);
+            history.setVisibility(android.view.View.VISIBLE);
+            history.setOnClickListener(v -> fireTest(this, true));
+        }
 
         TextView status = findViewById(R.id.tv_status);
-        status.setText("作用域：HeySystemUI（白名单/通知规则/电源菜单）+ Launcher（图标兜底、控制中心玻璃）+ 健康中心。\n"
-                + "「SystemUI 行为」和「玻璃 UI」两组默认全部关闭，打开后下一次事件生效。\n"
+        String profile = WatchProfile.CURRENT.oww212
+                ? "OWW212 · A.142 测试版。版本不匹配的系统应用会跳过。\n"
+                + "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n"
+                + "长按「发送测试通知」可延时 10 秒，方便摘表。两次测试请间隔 4 秒。\n"
+                : "";
+        status.setText(profile + "作用域：HeySystemUI（白名单/通知规则/电源菜单）+ Launcher（图标兜底、控制中心玻璃）+ 健康中心。\n"
+                + "SystemUI 行为默认关闭。玻璃 UI 除锁屏背景模糊外默认开启。\n"
                 + "新增 hook 需要 SystemUI/Launcher 重启后才会装载，改完开关若没反应请重启手表。\n"
-                + "例外：「通知中心卡片玻璃」挂在框架 ViewGroup.addView 上，从关到开必须重启 Launcher。\n"
+                + "若 Launcher 启动时关闭了通知中心卡片玻璃，开启后需重启 Launcher。\n"
                 + "测试通知不带 largeIcon，用于验证图标兜底。");
     }
 
-    private static final String[] PM_MODES = {"始终显示", "仅解锁显示", "仅锁屏显示", "始终隐藏"};
+    private static final String[] PM_MODES = {"跟随系统", "仅解锁显示", "仅锁屏显示", "始终隐藏"};
 
     private void bindCycle(int id, final String key, final String label) {
         final Button b = findViewById(id);
-        b.setText(label + PM_MODES[readInt(key, 0)]);
+        b.setText(label + PM_MODES[readMode(key)]);
         b.setOnClickListener(v -> {
-            int m = (readInt(key, 0) + 1) % PM_MODES.length;
+            int m = (readMode(key) + 1) % PM_MODES.length;
             writeInt(key, m);
-            b.setText(label + PM_MODES[m]);
+            b.setText(label + PM_MODES[readMode(key)]);
         });
     }
 
-    private int readInt(String key, int def) {
+    private int readMode(String key) {
         try {
-            return Settings.Secure.getInt(getContentResolver(), key, def);
-        } catch (Throwable t) {
-            return def;
+            int value = Settings.Secure.getInt(getContentResolver(), key, 0);
+            return value >= 0 && value < PM_MODES.length ? value : 0;
+        } catch (SecurityException e) {
+            return 0;
         }
     }
 
@@ -173,7 +204,7 @@ public class MainActivity extends Activity {
     private void updateStyleLabel() {
         int st = Settings.Secure.getInt(getContentResolver(), K_STYLE, 0);
         String[] names = {"浅色玻璃", "深色玻璃", "极简"};
-        if (btnStyle != null) btnStyle.setText("风格：" + names[st % 3]);
+        if (btnStyle != null) btnStyle.setText("风格：" + names[st >= 0 && st < names.length ? st : 0]);
     }
 
     private void seedBg() {
@@ -191,9 +222,21 @@ public class MainActivity extends Activity {
         super.onActivityResult(req, res, data);
         if (req != REQ_PICK || res != RESULT_OK || data == null || data.getData() == null) return;
         try {
-            InputStream in = getContentResolver().openInputStream(data.getData());
-            Bitmap b = BitmapFactory.decodeStream(in);
-            if (in != null) in.close();
+            // 手表内存小：先量尺寸，按需降采样再解码
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                BitmapFactory.decodeStream(in, null, o);
+            }
+            o.inSampleSize = 1;
+            while (o.outWidth / (o.inSampleSize * 2) >= 189 && o.outHeight / (o.inSampleSize * 2) >= 248) {
+                o.inSampleSize *= 2;
+            }
+            o.inJustDecodeBounds = false;
+            Bitmap b;
+            try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+                b = BitmapFactory.decodeStream(in, null, o);
+            }
             if (b == null) {
                 Toast.makeText(this, "图片解码失败", Toast.LENGTH_SHORT).show();
                 return;
@@ -207,18 +250,25 @@ public class MainActivity extends Activity {
 
     private void saveBg(Bitmap b) {
         ByteArrayOutputStream o = new ByteArrayOutputStream();
-        b.compress(Bitmap.CompressFormat.JPEG, 85, o);
+        if (!b.compress(Bitmap.CompressFormat.JPEG, 85, o)) {
+            throw new IllegalStateException("无法压缩背景照片");
+        }
         String s = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
-        Settings.Secure.putString(getContentResolver(), K_BG, s);
+        if (!Settings.Secure.putString(getContentResolver(), K_BG, s)) {
+            throw new IllegalStateException("无法保存背景照片");
+        }
     }
 
     private static Bitmap centerCrop(Bitmap s, int tw, int th) {
         int w = s.getWidth(), h = s.getHeight();
-        float sc = Math.max((float) tw / w, (float) th / h);
-        int nw = Math.round(w * sc), nh = Math.round(h * sc);
-        Bitmap r = Bitmap.createScaledBitmap(s, nw, nh, true);
-        int l = (nw - tw) / 2, t = (nh - th) / 2;
-        return Bitmap.createBitmap(r, l, t, tw, th);
+        // 直接把中央区域绘到目标尺寸，避免全景照片产生很宽的中间位图。
+        float scale = Math.min((float) w / tw, (float) h / th);
+        int cw = Math.max(1, Math.round(tw * scale)), ch = Math.max(1, Math.round(th * scale));
+        int left = (w - cw) / 2, top = (h - ch) / 2;
+        Rect src = new Rect(left, top, left + cw, top + ch);
+        Bitmap result = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
+        new Canvas(result).drawBitmap(s, src, new Rect(0, 0, tw, th), new Paint(Paint.FILTER_BITMAP_FLAG));
+        return result;
     }
 
     private void toastPerm() {
@@ -237,16 +287,20 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void fireTest() {
-        NotificationManager nm = getSystemService(NotificationManager.class);
+    private static void fireTest(Context context, boolean historyOnly) {
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(
                 "fixow_test", "FixOwTest", NotificationManager.IMPORTANCE_DEFAULT));
-        Notification n = new Notification.Builder(this, "fixow_test")
+        Notification.Builder builder = new Notification.Builder(context, "fixow_test")
                 .setSmallIcon(R.drawable.ic_fixow)
-                .setContentTitle("FixOw 测试通知")
-                .setContentText("非白名单包 cn.classfruit.fixow")
-                .build();
-        nm.notify(2, n);
-        Toast.makeText(this, "已投递，下拉通知中心查看", Toast.LENGTH_SHORT).show();
+                .setContentTitle(historyOnly ? "FixOw 仅历史测试" : "FixOw 测试通知")
+                .setContentText("非白名单包 cn.classfruit.fixow");
+        if (historyOnly) {
+            Bundle extras = new Bundle();
+            extras.putBoolean("key_extra_just_in_history", true);
+            builder.addExtras(extras);
+        }
+        nm.notify(historyOnly ? 3 : 2, builder.build());
+        Toast.makeText(context, "已投递，下拉通知中心查看", Toast.LENGTH_SHORT).show();
     }
 }

@@ -8,11 +8,14 @@ public class XC_MethodHook {
         public Object[] args;
         public Object thisObject;
 
+        private Object result;
+
         public void setResult(Object result) {
+            this.result = result;
         }
 
         public Object getResult() {
-            return null;
+            return result;
         }
     }
 

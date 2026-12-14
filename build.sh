@@ -18,11 +18,11 @@ mkdir -p gen classes dexout
   -I "$ANDROID_JAR" --java gen -A assets res.zip
 
 javac --release 11 -classpath "$ANDROID_JAR" -sourcepath stubs -d classes \
-  src/cn/classfruit/fixow/Hook.java \
+  src/cn/classfruit/fixow/NotificationRules212.java src/cn/classfruit/fixow/WatchProfile.java src/cn/classfruit/fixow/Hook.java \
   src/cn/classfruit/fixow/MainActivity.java \
   gen/cn/classfruit/fixow/R.java
 
-"$BUILD_TOOLS/d8" --release --lib "$ANDROID_JAR" --output dexout \
+"$BUILD_TOOLS/d8" --release --min-api 24 --classpath classes --lib "$ANDROID_JAR" --output dexout \
   classes/cn/classfruit/fixow/*.class
 
 python3 - <<'PY'

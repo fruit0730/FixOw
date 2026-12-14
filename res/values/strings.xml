@@ -9,6 +9,9 @@
     <string name="sw_ntf_nomode">勿扰/睡眠/运动不拦通知</string>
     <string name="sw_ntf_nomute">无视静音标记</string>
     <string name="sw_ntf_offwrist">摘腕仍提醒</string>
+    <string name="sw_ntf_nomode_212">忽略勿扰、睡眠和游泳限制</string>
+    <string name="sw_ntf_nomute_212">仅历史通知也弹窗</string>
+    <string name="sw_ntf_offwrist_212">摘腕仍振动提醒</string>
     <string name="sw_ntf_keepopen">横幅不自动收起</string>
     <string name="sw_ntf_stale">旧通知仍可显示</string>
     <string name="sw_ntf_nosellclear">卖场模式不清通知</string>
@@ -21,7 +24,7 @@
     <string name="sw_pm_nopoweroff">禁止执行关机</string>
     <string name="sw_aod_color">强制彩色 AOD</string>
     <string name="sw_norlowbatt">低电量提示不弹</string>
-    <string name="hdr_glass">玻璃 UI（默认关）</string>
+    <string name="hdr_glass">玻璃 UI（多数默认开）</string>
     <string name="sw_glass_cc">控制中心液态玻璃（高斯模糊）</string>
     <string name="sw_tiles">控制中心磁贴玻璃</string>
     <string name="sw_bg">面板模糊背景</string>
@@ -29,8 +32,9 @@
     <string name="sw_detail">通知详情卡片玻璃</string>
     <string name="sw_vol">音量条玻璃</string>
     <string name="sw_lock">锁屏键盘玻璃</string>
-    <string name="sw_lock_bg">锁屏背景模糊</string>
+    <string name="sw_lock_bg">锁屏背景模糊（默认关）</string>
     <string name="sw_glass_hc">健康中心液态玻璃（高斯模糊）</string>
+    <string name="btn_test_history">发送仅历史测试通知</string>
     <string name="btn_test">发送测试通知</string>
     <string name="btn_bg">选择背景照片</string>
     <string name="label_blur">模糊强度</string>

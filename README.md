@@ -4,6 +4,12 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 
 > 仅供个人学习与研究使用。修改系统 UI 存在风险，请自行备份并可随时停用模块回滚。
 
+## OWW212 适配测试版
+
+2.7 保持 versionCode 9。OWW212 仅适配 [A.142 的三个 APK 版本](docs/OWW212.md)，按应用单独核对，版本不同就跳过。已做静态核对和 Android 11 模拟测试，尚未在 OWW212 真机运行。OWW221 保留原映射。
+
+OWW212 已接入四个默认关闭的通知选项。全放行包括包名白名单和系统通知黑名单。模式开关影响勿扰时的振动、游泳时的弹窗及睡眠或勿扰时的微信来电卡片。A.142 没有找到 OWW221 的静音位，对应开关改为“仅历史通知也弹窗”。摘腕开关只处理通知振动。详见 [OWW212 测试步骤](docs/OWW212.md#通知测试)。下文的混淆类名和资源 ID 以 OWW221 为准。
+
 ## 功能
 
 1. **通知白名单解除**：Hook HeySystemUI 的包名闸门（`w4.y.b`），让任意应用的通知都能显示。
@@ -16,11 +22,11 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
    - 健康中心文字按钮（查看详情 / 测量压力 / 助眠冥想 / 睡眠模式等）
    - 锁屏 PIN 数字键盘
 4. **SystemUI 行为定制**（每项独立开关，**全部默认关闭**）：
-   - 电源菜单四个条目（关机 / 重启 / 轻智能模式 / 紧急呼叫）各自可设为：始终显示 / 仅解锁显示 / 仅锁屏显示 / 始终隐藏——例如"锁屏只留重启+紧急呼叫，解锁时四项齐全"
+   - 电源菜单四个条目（关机 / 重启 / 轻智能模式 / 紧急呼叫）各自可设为：跟随系统 / 仅解锁显示 / 仅锁屏显示 / 始终隐藏。这些规则只隐藏条目，保留系统本身的显示限制。
    - 禁止执行关机动作（滑动到关机也不调用 `IPowerManager.shutdown`）
    - canPost 全放行（连系统 `notification_forbidden_list` 黑名单一起绕开）
-   - 勿扰 / 睡眠 / 运动 / 锁屏 / 学校模式不再拦截横幅与振动铃声（单点 `p5.g.b`）
-   - 无视通知静音标记、摘腕仍提醒、AOD 横幅不自动收起、超过 10s 的旧通知仍可显示、卖场模式不清空通知
+   - OWW221 的勿扰 / 睡眠 / 运动 / 锁屏 / 学校模式不再拦截横幅与振动铃声（单点 `p5.g.b`）
+   - 无视通知静音标记（OWW212 为仅历史通知也弹窗）、摘腕仍提醒、AOD 横幅不自动收起、超过 10s 的旧通知仍可显示、卖场模式不清空通知
    - 强开彩色 AOD、低电量进轻智能模式的提示不弹
 5. **可配置**（模块内 UI）：
    - 选择背景照片（取不到表盘的页面用这张照片做高斯模糊底）
@@ -79,15 +85,16 @@ adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 | `fixow_sw_detail` | 通知详情卡片玻璃（默认 1） |
 | `fixow_sw_vol` | 音量条玻璃（默认 1） |
 | `fixow_sw_lock` | 锁屏键盘玻璃（默认 1） |
+| `fixow_sw_lock_bg` | 锁屏背景模糊（默认 0，透出表盘） |
 | `fixow_glass_hc` | 健康中心玻璃（默认 1） |
 | `fixow_bg` | 背景照片（Base64 JPEG） |
 | `fixow_blur` | 模糊强度（默认 16） |
 | `fixow_style` | 玻璃风格 0/1/2（浅色/深色/极简） |
-| `fixow_pm_shutdown` / `_restart` / `_smart` / `_sos` | 电源菜单条目 0 始终显示 / 1 仅解锁 / 2 仅锁屏 / 3 始终隐藏（默认 0） |
+| `fixow_pm_shutdown` / `_restart` / `_smart` / `_sos` | 电源菜单条目 0 跟随系统 / 1 仅解锁 / 2 仅锁屏 / 3 始终隐藏（默认 0） |
 | `fixow_pm_nopoweroff` | 禁止执行关机动作（默认 0） |
 | `fixow_ntf_canpost` | canPost 全放行，含系统黑名单（默认 0） |
-| `fixow_ntf_nomode` | 勿扰/睡眠/运动/锁屏不再拦截通知（默认 0） |
-| `fixow_ntf_nomute` | 无视静音标记（默认 0） |
+| `fixow_ntf_nomode` | 忽略模式限制（默认 0，OWW212 的适用场景见上文） |
+| `fixow_ntf_nomute` | 无视静音标记（OWW212 为仅历史通知也弹窗，默认 0） |
 | `fixow_ntf_offwrist` | 摘腕仍提醒（默认 0） |
 | `fixow_ntf_keepopen` | AOD 横幅不自动收起（默认 0） |
 | `fixow_ntf_stale` | 超过 10s 的旧通知仍可显示（默认 0） |
@@ -95,7 +102,15 @@ adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 | `fixow_aod_color` | 强开彩色 AOD（默认 0） |
 | `fixow_norlowbatt` | 低电量进轻智能模式提示不弹（默认 0） |
 
-新增的行为类开关**默认全部关闭**；玻璃 UI 那组代码默认开启，但可以在模块页面逐项关掉（关掉后会在下次绘制/弹出时还原 OEM 原背景与原字段）。
+SystemUI 行为开关默认全部关闭。玻璃 UI 除锁屏背景模糊外默认开启。升级保留原有设置。若 Launcher 启动时关闭了通知中心卡片玻璃，开启后需要重启 Launcher 才能自动处理动态添加的卡片。
+
+## 2.7 更新
+
+- 新增 OWW212 A.142 映射和版本检查。可发送普通、仅历史两种测试通知，长按普通测试按钮可延时 10 秒。
+- 控制中心和通知中心共用 30 秒模糊缓存。截图失败或过暗时使用预设照片，淘汰旧表盘。连续调节参数时丢弃过时的计算结果。
+- 配置按需读取并监听变化，音量卡和音量条复用背景，玻璃渐变仅在尺寸或位置变化时重建。
+- PIN 数字键与锁屏背景分别控制。关闭后恢复模块改动过的背景，保留系统后来设置的新背景。
+- 电源菜单默认选项改名为“跟随系统”。选取大图时先降采样，再裁剪到 189×248。
 
 ## License
 
@@ -105,3 +120,9 @@ MIT
 
 - 详细交接文档（环境、hook 清单、配置项、已知坑、回滚、排障）：[docs/HANDOVER.md](docs/HANDOVER.md)
 - Magisk 守护模块源码：[guard/](guard/)
+
+## 回归测试
+
+Linux 下设置好上文的 `ANDROID_JAR` 和 `BUILD_TOOLS` 后，用 JDK 17 或 21 运行 `python3 tests/run.py`。首次运行会从 Maven Central 和 Google Maven 下载约 350 MB 的测试依赖，校验 SHA-256 后缓存到 `~/.cache/fixow-tests`。测试不需要签名密钥，依赖不会打包进 APK。
+
+Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按钮、模拟 Hook 回调的线程和嵌套隔离、配置、缓存、异步结果、背景绘制、锁屏还原和电源菜单规则。发布前仍需在目标固件上验证 LSPosed 挂载、通知刷新、表盘截取和锁屏交互。

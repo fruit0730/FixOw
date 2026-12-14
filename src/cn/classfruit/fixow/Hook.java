@@ -1,8 +1,14 @@
 package cn.classfruit.fixow;
 
+import static cn.classfruit.fixow.WatchProfile.HEALTH;
+import static cn.classfruit.fixow.WatchProfile.LAUNCHER;
+import static cn.classfruit.fixow.WatchProfile.SYSUI;
+
 import android.app.Notification;
 import android.app.WallpaperManager;
+import android.content.ContentResolver;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
@@ -19,6 +25,9 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
 import android.util.AttributeSet;
@@ -36,25 +45,20 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.WeakHashMap;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 public class Hook implements IXposedHookLoadPackage {
-    private static final String SYSUI = "com.heytap.wearable.systemui";
-    private static final String LAUNCHER = "com.heytap.wearable.launcher";
-    private static final String HEALTH = "com.heytap.wearable.healthcenter";
-    private static final int ID_WATCHFACE = 0x7f0a02b7;
-    private static final int ID_STATUS_PANEL = 0x7f0a0257;
-    private static final int ID_APP_LIST = 0x7f0a011b;
-    private static final int[] HEALTH_BTNS = {
-            0x7f0a0067, 0x7f0a004b, 0x7f0a007d, 0x7f0a0080, 0x7f0a0079};
+    private static final WatchProfile P = WatchProfile.CURRENT;
     private static final String[] HEALTH_BTN_TEXTS = {
             "测量压力", "了解压力", "查看详情", "了解更多", "去了解",
             "助眠冥想", "睡眠模式", "开始测量"};
     private static WeakReference<View> sLauncherDecor = new WeakReference<>(null);
-    private static Bitmap sLastWf;
-    private static Bitmap sBgCache;
-    private static int sBgCacheBlur = -1, sBgCacheStyle = -1;
+    private static volatile Backdrop sBackdrop;
     private static Bitmap sPhotoCache;
+    private static String sPhotoKey;
     // 图标缓存必须有上限：原来用无界 HashMap，每个通知过的应用都留一张 ARGB 位图（自适应图标
     // 转位图约 216×216≈180KB），装得多就能在 SystemUI/Launcher 里堆到几十 MB
     private static final android.util.LruCache<String, Bitmap> ICONS =
@@ -67,7 +71,17 @@ public class Hook implements IXposedHookLoadPackage {
     private static boolean sLocked;
 
     @Override
-    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lp) {
+    public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
+        String pkg = lp.packageName;
+        if (!SYSUI.equals(pkg) && !LAUNCHER.equals(pkg) && !HEALTH.equals(pkg)) return;
+        if (!P.oww212) {
+            installHooks(lp);
+        }
+        // OWW212 的三款系统应用可以独立升级。只为已核对的版本加载混淆映射。
+        if (P.oww212 || LAUNCHER.equals(pkg)) hookAttach(lp);
+    }
+
+    private void installHooks(XC_LoadPackage.LoadPackageParam lp) {
         if (SYSUI.equals(lp.packageName)) {
             hookWhitelist(lp);
             hookSbnIcon(lp);
@@ -87,7 +101,6 @@ public class Hook implements IXposedHookLoadPackage {
             hookTiles(lp);
             hookBrightness(lp);
             hookVolumeBar(lp);
-            hookCardAdd(lp);
         } else if (HEALTH.equals(lp.packageName)) {
             hookGlassHealth(lp);
         }
@@ -107,9 +120,9 @@ public class Hook implements IXposedHookLoadPackage {
                         @Override
                         public void run() {
                             try {
-                                View wf = qc.getRootView().findViewById(ID_WATCHFACE);
+                                View wf = qc.getRootView().findViewById(P.watchFace);
                                 Bitmap base = wf == null ? null : blur(snapshot(wf), blurRadius());
-                                if (base == null) base = fallbackBase();
+                                if (base == null) base = fallbackBase(blurRadius());
                                 qc.setBackground(new GlassDrawable(base, 34, glassStyle()));
                                 XposedBridge.log("FixOw: quick center glass applied (base=" + (base != null) + ")");
                             } catch (Throwable t) {
@@ -133,7 +146,8 @@ public class Hook implements IXposedHookLoadPackage {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     final android.app.Activity act = (android.app.Activity) p.thisObject;
-                    sLauncherDecor = new WeakReference<View>(act.getWindow().getDecorView());
+                    sLauncherDecor = new WeakReference<>(act.getWindow().getDecorView());
+                    sBackdrop = null;
                 }
             });
             XposedBridge.log("FixOw: control center glass hooked");
@@ -150,7 +164,7 @@ public class Hook implements IXposedHookLoadPackage {
     private static boolean inStatusPanel(View v) {
         ViewParent p = v.getParent();
         while (p instanceof View) {
-            if (((View) p).getId() == ID_STATUS_PANEL) return true;
+            if (((View) p).getId() == P.statusPanel) return true;
             p = ((View) p).getParent();
         }
         return false;
@@ -160,8 +174,8 @@ public class Hook implements IXposedHookLoadPackage {
         int[] cd = ORIG_CD.remove(v);
         if (cd != null) {
             try {
-                XposedHelpers.setIntField(v, "c", cd[0]);
-                XposedHelpers.setIntField(v, "d", cd[1]);
+                XposedHelpers.setIntField(v, P.selectedColor, cd[0]);
+                XposedHelpers.setIntField(v, P.normalColor, cd[1]);
             } catch (Throwable ignored) {
             }
         }
@@ -188,13 +202,13 @@ public class Hook implements IXposedHookLoadPackage {
                         try {
                             if (!ORIG_CD.containsKey(v)) {
                                 ORIG_CD.put(v, new int[]{
-                                        XposedHelpers.getIntField(v, "c"),
-                                        XposedHelpers.getIntField(v, "d")});
+                                        XposedHelpers.getIntField(v, P.selectedColor),
+                                        XposedHelpers.getIntField(v, P.normalColor)});
                             }
-                            XposedHelpers.setIntField(v, "c", 0);
-                            XposedHelpers.setIntField(v, "d", 0);
-                            setGlassBg(v, new GlassDrawable(null, 22, glassStyle(), true));
-                            Drawable icon = (Drawable) XposedHelpers.getObjectField(v, "e");
+                            XposedHelpers.setIntField(v, P.selectedColor, 0);
+                            XposedHelpers.setIntField(v, P.normalColor, 0);
+                            ensureGlass(v, 22);
+                            Drawable icon = (Drawable) XposedHelpers.getObjectField(v, P.icon);
                             if (icon != null) icon.setColorFilter(0xFF15181D,
                                     android.graphics.PorterDuff.Mode.SRC_IN);
                         } catch (Throwable t) {
@@ -205,8 +219,8 @@ public class Hook implements IXposedHookLoadPackage {
                     Canvas c = (Canvas) p.args[0];
                     try {
                         boolean checked = ((android.widget.CompoundButton) v).isChecked();
-                        boolean enabled = XposedHelpers.getBooleanField(v, "h");
-                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, "e");
+                        boolean enabled = XposedHelpers.getBooleanField(v, P.enabled);
+                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, P.icon);
                         float r = Math.min(w, h) * 0.22f;
                         TILE_PAINT.setShader(null);
                         TILE_PAINT.setStyle(Paint.Style.FILL);
@@ -222,10 +236,11 @@ public class Hook implements IXposedHookLoadPackage {
                             icon.draw(c);
                             icon.setColorFilter(null);
                         }
+                        p.setResult(null);
                     } catch (Throwable t) {
+                        // 字段不匹配时仍让原控件完成绘制。
                         XposedBridge.log(t);
                     }
-                    p.setResult(null);
                 }
 
                 @Override
@@ -236,11 +251,11 @@ public class Hook implements IXposedHookLoadPackage {
                     int w = v.getWidth(), h = v.getHeight();
                     if (w <= 0 || h <= 0 || w <= h * 1.25f) return;
                     try {
-                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, "e");
+                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, P.icon);
                         if (icon != null) icon.setColorFilter(null);
                         int lvl = 0;
                         try {
-                            lvl = XposedHelpers.getIntField(v, "i");
+                            lvl = XposedHelpers.getIntField(v, P.progress);
                         } catch (Throwable ignored) {
                         }
                         if (lvl > 0) {
@@ -273,7 +288,7 @@ public class Hook implements IXposedHookLoadPackage {
 
     private void hookBrightness(XC_LoadPackage.LoadPackageParam lp) {
         try {
-            Class<?> cls = XposedHelpers.findClass("u5.b", lp.classLoader);
+            Class<?> cls = XposedHelpers.findClass(P.oww212 ? "j5.b" : "u5.b", lp.classLoader);
             XposedHelpers.findAndHookMethod(cls, "onDraw", Canvas.class, new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam p) {
@@ -293,7 +308,7 @@ public class Hook implements IXposedHookLoadPackage {
                         TILE_PAINT.setShader(null);
                         TILE_PAINT.setColor(enabled ? 0x1CFFFFFF : 0x10FFFFFF);
                         c.drawRoundRect(0, 0, w, h, r, r, TILE_PAINT);
-                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, "e");
+                        Drawable icon = (Drawable) XposedHelpers.getObjectField(v, P.brightnessIcon);
                         if (icon != null) {
                             int s = Math.min(w, h);
                             int l = (w - s) / 2, t = (h - s) / 2;
@@ -303,10 +318,11 @@ public class Hook implements IXposedHookLoadPackage {
                             icon.draw(c);
                             icon.setColorFilter(null);
                         }
+                        p.setResult(null);
                     } catch (Throwable t) {
+                        // 字段不匹配时仍让原控件完成绘制。
                         XposedBridge.log(t);
                     }
-                    p.setResult(null);
                 }
             });
             XposedBridge.log("FixOw: brightness tile rebuild hooked");
@@ -318,6 +334,20 @@ public class Hook implements IXposedHookLoadPackage {
 
     private void hookVolumeBar(XC_LoadPackage.LoadPackageParam lp) {
         try {
+            if (P.oww212 && SYSUI.equals(lp.packageName)) {
+                // HeySeekBar 没有重写 onDraw。只修改音量页面，避免挂到系统 SeekBar。
+                XposedHelpers.findAndHookMethod("com.heytap.wearable.keyguard.volume.VolumeActivity",
+                        lp.classLoader, "onStart", new XC_MethodHook() {
+                            @Override
+                            protected void afterHookedMethod(MethodHookParam p) {
+                                View bar = ((android.app.Activity) p.thisObject).findViewById(0x7f090214);
+                                if (bar == null) return;
+                                if (on("fixow_sw_vol")) ensureGlass(bar, 24);
+                                else restoreBg(bar);
+                            }
+                        });
+                return;
+            }
             Class<?> cls = XposedHelpers.findClass(
                     "com.heytap.wearable.support.widget.VolumeSeekBar", lp.classLoader);
             XposedHelpers.findAndHookMethod(cls, "onDraw", Canvas.class, new XC_MethodHook() {
@@ -329,10 +359,7 @@ public class Hook implements IXposedHookLoadPackage {
                         return;
                     }
                     try {
-                        android.graphics.drawable.Drawable bg = v.getBackground();
-                        if (!(bg instanceof GlassDrawable)) {
-                            setGlassBg(v, new GlassDrawable(null, 24, glassStyle(), true));
-                        }
+                        ensureGlass(v, 24);
                     } catch (Throwable t) {
                         XposedBridge.log(t);
                     }
@@ -345,14 +372,55 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private void hookCardAdd(XC_LoadPackage.LoadPackageParam lp) {
-        // 这是挂在框架基类 android.view.ViewGroup 上的，进程内每一次 addView 都要过一遍
-        // hook 分发（参数装箱 + 回调），是结构性开销里最大的一项。
-        // 因此只在进程启动时开关为开才安装；从关到开需要 Launcher 重启才生效。
-        if (cfg("fixow_sw_notif", 1) != 1) {
-            XposedBridge.log("FixOw: card add hook skipped (switch off at startup)");
-            return;
+    private void hookAttach(final XC_LoadPackage.LoadPackageParam lp) {
+        try {
+            XposedHelpers.findAndHookMethod(android.app.Application.class, "attach", Context.class,
+                    new XC_MethodHook() {
+                        private boolean done;
+
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam p) {
+                            if (done) return;
+                            Context c = (Context) p.args[0];
+                            if (c == null || !lp.packageName.equals(c.getPackageName())) return;
+                            done = true;
+                            if (P.oww212) {
+                                try {
+                                    String version = c.getPackageManager()
+                                            .getPackageInfo(lp.packageName, 0).versionName;
+                                    if (!WatchProfile.matches212(lp.packageName, version)) {
+                                        XposedBridge.log("FixOw: OWW212 unsupported, skipped "
+                                                + lp.packageName + " " + version);
+                                        return;
+                                    }
+                                    XposedBridge.log("FixOw: OWW212 " + lp.packageName + " " + version);
+                                    installHooks(lp);
+                                } catch (Throwable t) {
+                                    XposedBridge.log(t);
+                                    return;
+                                }
+                            }
+                            if (!LAUNCHER.equals(lp.packageName)) return;
+                            boolean enabled = true;
+                            try {
+                                enabled = Settings.Secure.getInt(c.getContentResolver(), "fixow_sw_notif", 1) == 1;
+                            } catch (RuntimeException t) {
+                                // 启动期间暂时读不到设置时仍安装，回调内会重新检查开关。
+                                XposedBridge.log(t);
+                            }
+                            if (enabled) {
+                                installCardAdd(lp);
+                            } else {
+                                XposedBridge.log("FixOw: card add hook skipped (switch off at startup)");
+                            }
+                        }
+                    });
+        } catch (Throwable t) {
+            XposedBridge.log(t);
         }
+    }
+
+    private void installCardAdd(XC_LoadPackage.LoadPackageParam lp) {
         try {
             XposedHelpers.findAndHookMethod("android.view.ViewGroup", lp.classLoader,
                     "addView", View.class, new XC_MethodHook() {
@@ -360,20 +428,20 @@ public class Hook implements IXposedHookLoadPackage {
                         protected void afterHookedMethod(MethodHookParam p) {
                             View v = (View) p.args[0];
                             int id = v.getId();
-                            if (id != 0x7f0a008f && id != 0x7f0a0236) return;
+                            if (id != P.card && id != P.wrapper) return;
                             if (!on("fixow_sw_notif")) return;
                             ViewParent par = v.getParent();
                             boolean in = false;
                             while (par instanceof View) {
                                 View pv = (View) par;
-                                if (pv.getId() == 0x7f0a01af) {
+                                if (pv.getId() == P.notificationPanel) {
                                     in = true;
                                     break;
                                 }
                                 par = pv.getParent();
                             }
                             if (!in) return;
-                            if (id == 0x7f0a008f) {
+                            if (id == P.card) {
                                 setGlassBg(v, new GlassDrawable(null, 26, glassStyle(), true));
                             } else {
                                 setGlassBg(v, new ColorDrawable(0x00000000));
@@ -410,6 +478,85 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
+    // 主线程维护当前请求和等待中的面板。任务对象本身就是版本标识。
+    // 保留至多一个待执行任务，快速切换设置时丢弃已被取代的排队任务。
+    private static final class Backdrop {
+        private static final Handler MAIN = new Handler(Looper.getMainLooper());
+        private static final ThreadPoolExecutor WORKER = new ThreadPoolExecutor(
+                1, 1, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(1),
+                new ThreadPoolExecutor.DiscardOldestPolicy());
+        static {
+            WORKER.allowCoreThreadTimeOut(true);
+        }
+
+        final int radius, style;
+        final long started = SystemClock.elapsedRealtime();
+        final WeakHashMap<View, Boolean> panels = new WeakHashMap<>();
+        Bitmap result;
+
+        Backdrop(int radius, int style) {
+            this.radius = radius;
+            this.style = style;
+        }
+
+        boolean matches(int br, int st) {
+            return radius == br && style == st && SystemClock.elapsedRealtime() - started < 30_000;
+        }
+
+        void load(Bitmap shot) {
+            WORKER.execute(() -> {
+                if (sBackdrop != this) return;
+                Bitmap base = null;
+                try {
+                    if (shot != null && !isMostlyDark(shot)) base = blur(shot, radius);
+                    if (base == null) base = fallbackBase(radius);
+                } catch (Throwable t) {
+                    XposedBridge.log(t);
+                }
+                Bitmap ready = base;
+                MAIN.post(() -> finish(ready));
+            });
+        }
+
+        void finish(Bitmap ready) {
+            if (sBackdrop != this) return;
+            if (ready == null || !on("fixow_sw_bg") || !matches(blurRadius(), glassStyle())) {
+                sBackdrop = null;
+                return;
+            }
+            result = ready;
+            for (View panel : panels.keySet()) {
+                if (panel.isAttachedToWindow()) {
+                    try {
+                        setGlassBg(panel, new GlassDrawable(ready, 0, style));
+                    } catch (Throwable t) {
+                        XposedBridge.log(t);
+                    }
+                }
+            }
+            panels.clear();
+        }
+    }
+
+    private static void requestBackdrop(View panel) {
+        int br = blurRadius(), st = glassStyle();
+        if (sBackdrop != null && sBackdrop.matches(br, st)) {
+            if (sBackdrop.result != null) {
+                setGlassBg(panel, new GlassDrawable(sBackdrop.result, 0, st));
+            } else {
+                sBackdrop.panels.put(panel, true);
+            }
+            return;
+        }
+        View decor = sLauncherDecor.get();
+        View wf = decor == null ? null : decor.findViewById(P.watchFace);
+        // 只缓存成品。截图失败或过暗时直接使用当前照片，避免反复续期旧表盘。
+        Backdrop next = new Backdrop(br, st);
+        sBackdrop = next;
+        next.panels.put(panel, true);
+        next.load(wf == null ? null : snapshot(wf));
+    }
+
     private static void applyBackdrop(final View panel) {
         panel.post(new Runnable() {
             @Override
@@ -417,50 +564,14 @@ public class Hook implements IXposedHookLoadPackage {
                 try {
                     boolean bg = on("fixow_sw_bg");
                     Drawable clear = new ColorDrawable(0x00000000);
-                    int[] clearIds = {0x7f0a024f, 0x7f0a0274, 0x7f0a0285, 0x7f0a0255};
+                    int[] clearIds = P.clearIds;
                     if (bg) {
-                        final int br = blurRadius(), st = glassStyle();
-                        if (sBgCache != null && br == sBgCacheBlur && st == sBgCacheStyle) {
-                            setGlassBg(panel, new GlassDrawable(sBgCache, 0, st));
-                        } else {
-                            View wf = null;
-                            View decor = sLauncherDecor.get();
-                            if (decor != null) wf = decor.findViewById(ID_WATCHFACE);
-                            Bitmap shot = wf == null ? null : snapshot(wf);
-                            if (shot != null && isMostlyDark(shot)) shot = null;
-                            if (shot != null) sLastWf = shot;
-                            else shot = sLastWf;
-                            final Bitmap src = shot;
-                            new Thread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    Bitmap base = null;
-                                    try {
-                                        base = src == null ? null : blur(src, br);
-                                    } catch (Throwable ignored) {
-                                    }
-                                    if (base == null) base = fallbackBase();
-                                    final Bitmap fb = base;
-                                    panel.post(new Runnable() {
-                                        @Override
-                                        public void run() {
-                                            if (fb == null) return;
-                                            sBgCache = fb;
-                                            sBgCacheBlur = br;
-                                            sBgCacheStyle = st;
-                                            if (on("fixow_sw_bg")) {
-                                                setGlassBg(panel, new GlassDrawable(fb, 0, st));
-                                            }
-                                        }
-                                    });
-                                }
-                            }).start();
-                        }
+                        requestBackdrop(panel);
                         for (int id : clearIds) {
                             View v = panel.findViewById(id);
                             if (v != null) setGlassBg(v, clear);
                         }
-                        if (panel instanceof android.view.ViewGroup && panel.getId() == 0x7f0a01af) {
+                        if (panel instanceof android.view.ViewGroup && panel.getId() == P.notificationPanel) {
                             android.view.ViewGroup g = (android.view.ViewGroup) panel;
                             for (int i = 0; i < g.getChildCount(); i++) {
                                 View c = g.getChildAt(i);
@@ -469,12 +580,13 @@ public class Hook implements IXposedHookLoadPackage {
                             }
                         }
                     } else {
+                        sBackdrop = null;
                         restoreBg(panel);
                         for (int id : clearIds) {
                             View v = panel.findViewById(id);
                             if (v != null) restoreBg(v);
                         }
-                        if (panel instanceof android.view.ViewGroup && panel.getId() == 0x7f0a01af) {
+                        if (panel instanceof android.view.ViewGroup && panel.getId() == P.notificationPanel) {
                             android.view.ViewGroup g = (android.view.ViewGroup) panel;
                             for (int i = 0; i < g.getChildCount(); i++) {
                                 View c = g.getChildAt(i);
@@ -483,7 +595,7 @@ public class Hook implements IXposedHookLoadPackage {
                             }
                         }
                     }
-                    if (panel instanceof android.view.ViewGroup && panel.getId() == 0x7f0a01af) {
+                    if (panel instanceof android.view.ViewGroup && panel.getId() == P.notificationPanel) {
                         styleNotification(panel, 0);
                         styleNotification(panel, 400);
                         styleNotification(panel, 1200);
@@ -504,10 +616,10 @@ public class Hook implements IXposedHookLoadPackage {
                     boolean notif = on("fixow_sw_notif");
                     Drawable clear = new ColorDrawable(0x00000000);
                     List<View> wrappers = new ArrayList<>();
-                    collectById(panel, 0x7f0a0236, wrappers);
+                    collectById(panel, P.wrapper, wrappers);
                     List<View> cards = new ArrayList<>();
-                    collectById(panel, 0x7f0a008f, cards);
-                    View del = panel.findViewById(0x7f0a0073);
+                    collectById(panel, P.card, cards);
+                    View del = panel.findViewById(P.delete);
                     if (!notif) {
                         for (View w : wrappers) restoreBg(w);
                         for (View card : cards) restoreBg(card);
@@ -592,49 +704,14 @@ public class Hook implements IXposedHookLoadPackage {
             XposedHelpers.findAndHookMethod(cls, "a", Context.class, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
-                    final android.view.ViewGroup g = (android.view.ViewGroup) p.thisObject;
-                    g.postDelayed(new Runnable() {
-                        @Override
-                        public void run() {
-                            boolean lock = on("fixow_sw_lock");
-                            boolean lockBg = off("fixow_sw_lock_bg");
-                            if (!lock && !lockBg) return;
-                            if (lock) stylePinChildren(g, 0);
-                            try {
-                                View root = g;
-                                ViewParent par;
-                                while ((par = root.getParent()) instanceof View) root = (View) par;
-                                if (lockBg) {
-                                    Bitmap base = photoBase();
-                                    if (base != null) base = blur(base, blurRadius());
-                                    if (base == null) base = wallpaperBlur();
-                                    if (base == null) base = frostBase();
-                                    setGlassBg(root, new GlassDrawable(base, 0, glassStyle()));
-                                    Drawable clear = new ColorDrawable(0x00000000);
-                                    List<View> all = new ArrayList<>();
-                                    collectAll(root, all);
-                                    for (View cv : all) {
-                                        if (cv.getBackground() instanceof GlassDrawable) continue;
-                                        String cn = cv.getClass().getName();
-                                        if (cn.startsWith("com.heytap.wearable.keyguard")
-                                                || cn.equals("android.view.View")
-                                                || cn.equals("android.widget.FrameLayout")
-                                                || cn.equals("android.widget.RelativeLayout")
-                                                || cn.equals("android.widget.LinearLayout")
-                                                || cn.contains("CustomKeyguardPINView")
-                                                || cn.contains("ColorNumericKeyboard")) {
-                                            setGlassBg(cv, clear);
-                                        }
-                                    }
-                                } else {
-                                    restoreSubtree(root);
-                                }
-                            } catch (Throwable t) {
-                                XposedBridge.log(t);
-                            }
-                            XposedBridge.log("FixOw: keyguard pin glass applied");
-                        }
-                    }, 400);
+                    android.view.ViewGroup g = (android.view.ViewGroup) p.thisObject;
+                    PinStyle pin = PINS.get(g);
+                    if (pin == null) {
+                        pin = new PinStyle(g);
+                        PINS.put(g, pin);
+                        g.addOnAttachStateChangeListener(pin);
+                    }
+                    pin.schedule();
                 }
             });
             XposedBridge.log("FixOw: keyguard pin hooked");
@@ -644,20 +721,110 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private static void stylePinChildren(android.view.ViewGroup g, int depth) {
-        if (depth > 2) return;
-        for (int i = 0; i < g.getChildCount(); i++) {
-            View c = g.getChildAt(i);
-            boolean style = false;
-            if (c instanceof android.widget.TextView) {
-                CharSequence t = ((android.widget.TextView) c).getText();
-                if (t != null) {
-                    String s = t.toString().trim();
-                    if (s.length() == 1 && Character.isDigit(s.charAt(0))) style = true;
+    // 锁屏可能复用键盘及根窗口。只还原本次写过、且 OEM 尚未替换的背景。
+    private static final WeakHashMap<View, PinStyle> PINS = new WeakHashMap<>();
+
+    private static final class PinStyle implements View.OnAttachStateChangeListener, Runnable {
+        final WeakReference<android.view.ViewGroup> keyboard;
+        final List<Runnable> undo = new ArrayList<>();
+
+        PinStyle(android.view.ViewGroup g) {
+            keyboard = new WeakReference<>(g);
+        }
+
+        @Override
+        public void onViewAttachedToWindow(View v) {
+            schedule();
+        }
+
+        void schedule() {
+            View v = keyboard.get();
+            if (v == null || !v.isAttachedToWindow()) return;
+            v.removeCallbacks(this);
+            v.postDelayed(this, 400);
+        }
+
+        @Override
+        public void onViewDetachedFromWindow(View v) {
+            v.removeCallbacks(this);
+            restore();
+        }
+
+        private void set(View view, Drawable next) {
+            WeakReference<View> ref = new WeakReference<>(view);
+            Drawable original = view.getBackground();
+            undo.add(() -> {
+                View v = ref.get();
+                if (v != null && v.getBackground() == next) v.setBackground(original);
+            });
+            view.setBackground(next);
+        }
+
+        private void restore() {
+            for (int i = undo.size() - 1; i >= 0; i--) {
+                try {
+                    undo.get(i).run();
+                } catch (RuntimeException t) {
+                    XposedBridge.log(t);
                 }
             }
-            if (style) setGlassBg(c, new GlassDrawable(null, 28, glassStyle(), true));
-            if (c instanceof android.view.ViewGroup) stylePinChildren((android.view.ViewGroup) c, depth + 1);
+            undo.clear();
+        }
+
+        @Override
+        public void run() {
+            try {
+                restore();
+                android.view.ViewGroup g = keyboard.get();
+                if (g == null || !g.isAttachedToWindow()) return;
+                boolean lock = on("fixow_sw_lock");
+                boolean lockBg = off("fixow_sw_lock_bg");
+                if (!lock && !lockBg) return;
+                int style = glassStyle();
+                if (lockBg) {
+                    View root = g.getRootView();
+                    Bitmap base = photoBase();
+                    if (base != null) base = blur(base, blurRadius());
+                    if (base == null) base = wallpaperBlur();
+                    if (base == null) base = frostBase();
+                    set(root, new GlassDrawable(base, 0, style));
+                    List<View> all = new ArrayList<>();
+                    collectAll(root, all);
+                    for (View v : all) {
+                        if (v.getBackground() == null || v.getBackground() instanceof GlassDrawable) continue;
+                        String cn = v.getClass().getName();
+                        if (cn.startsWith("com.heytap.wearable.keyguard")
+                                || cn.equals("android.view.View")
+                                || cn.equals("android.widget.FrameLayout")
+                                || cn.equals("android.widget.RelativeLayout")
+                                || cn.equals("android.widget.LinearLayout")
+                                || cn.contains("CustomKeyguardPINView")
+                                || cn.contains("ColorNumericKeyboard")) {
+                            set(v, new ColorDrawable(0x00000000));
+                        }
+                    }
+                }
+                if (lock) styleDigits(g, 0, style);
+            } catch (Throwable t) {
+                XposedBridge.log(t);
+            }
+        }
+
+        private void styleDigits(android.view.ViewGroup g, int depth, int style) {
+            if (depth > 2) return;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                if (c instanceof android.widget.TextView) {
+                    CharSequence text = ((android.widget.TextView) c).getText();
+                    String digit = text == null ? "" : text.toString().trim();
+                    if (digit.length() == 1 && Character.isDigit(digit.charAt(0))) {
+                        set(c, new GlassDrawable(null, 28, style, true));
+                    }
+                }
+                if (c instanceof android.view.ViewGroup) {
+                    styleDigits((android.view.ViewGroup) c, depth + 1, style);
+                }
+            }
         }
     }
 
@@ -694,43 +861,66 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private static final String[] CFG_KEYS = {
-            "fixow_bypass", "fixow_icon", "fixow_sw_tiles", "fixow_sw_bg",
-            "fixow_sw_notif", "fixow_sw_detail", "fixow_sw_vol", "fixow_glass_hc",
-            "fixow_sw_lock", "fixow_sw_lock_bg", "fixow_blur", "fixow_style",
-            "fixow_pm_nopoweroff",
-            "fixow_pm_shutdown", "fixow_pm_restart", "fixow_pm_smart", "fixow_pm_sos",
-            "fixow_ntf_canpost", "fixow_ntf_nomode", "fixow_ntf_nomute", "fixow_ntf_offwrist",
-            "fixow_ntf_keepopen", "fixow_ntf_stale", "fixow_ntf_nosellclear",
-            "fixow_aod_color", "fixow_norlowbatt"};
-    private static final java.util.Set<String> DEFAULT_ZERO = new java.util.HashSet<>(
-            java.util.Arrays.asList("fixow_sw_lock_bg", "fixow_pm_nopoweroff",
-                    "fixow_pm_shutdown", "fixow_pm_restart",
-                    "fixow_pm_smart", "fixow_pm_sos", "fixow_ntf_canpost", "fixow_ntf_nomode", "fixow_ntf_nomute",
-                    "fixow_ntf_offwrist", "fixow_ntf_keepopen", "fixow_ntf_stale",
-                    "fixow_ntf_nosellclear", "fixow_aod_color", "fixow_norlowbatt"));
-    private static final java.util.HashMap<String, Integer> CFG = new java.util.HashMap<>();
-    private static long CFG_TS;
+    // 每个进程只监听实际用到的键。收不到通知时靠按需过期兜底，不做轮询。
+    private static final HashMap<String, Setting> CFG = new HashMap<>();
+
+    private static final class Setting extends ContentObserver {
+        final String key;
+        final boolean observed;
+        int value;
+        long expires;
+
+        Setting(ContentResolver resolver, String key) {
+            super(new Handler(Looper.getMainLooper()));
+            this.key = key;
+            boolean registered = false;
+            try {
+                resolver.registerContentObserver(Settings.Secure.getUriFor(key), false, this);
+                registered = true;
+            } catch (RuntimeException ignored) {
+                // 部分固件限制跨进程监听，改用短缓存。
+            }
+            observed = registered;
+        }
+
+        @Override
+        public void onChange(boolean selfChange) {
+            synchronized (CFG) {
+                expires = 0;
+            }
+            if ("fixow_sw_lock".equals(key) || "fixow_sw_lock_bg".equals(key)) {
+                for (PinStyle pin : PINS.values()) pin.schedule();
+            }
+            if ("fixow_bg".equals(key) || "fixow_sw_bg".equals(key)
+                    || "fixow_style".equals(key) || "fixow_blur".equals(key)) {
+                sBackdrop = null;
+            }
+        }
+    }
 
     private static int cfg(String key, int def) {
-        long now = android.os.SystemClock.elapsedRealtime();
         synchronized (CFG) {
-            if (now - CFG_TS > 1000) {
-                Context app = app();
-                if (app != null) {
-                    for (String k : CFG_KEYS) {
-                        int d = k.equals("fixow_blur") ? 16
-                                : (k.equals("fixow_style") ? 0 : (DEFAULT_ZERO.contains(k) ? 0 : 1));
-                        try {
-                            CFG.put(k, Settings.Secure.getInt(app.getContentResolver(), k, d));
-                        } catch (Throwable ignored) {
-                        }
+            long now = SystemClock.elapsedRealtime();
+            Setting item = CFG.get(key);
+            if (item != null && now < item.expires) return item.value;
+            Context context = app();
+            if (context == null) return def;
+            try {
+                ContentResolver resolver = context.getContentResolver();
+                if (item == null) {
+                    item = new Setting(resolver, key);
+                    CFG.put(key, item);
+                    if ("fixow_sw_bg".equals(key)) {
+                        // 照片是字符串，仅在面板使用回退图时读取。
+                        CFG.put("fixow_bg", new Setting(resolver, "fixow_bg"));
                     }
                 }
-                CFG_TS = now;
+                item.value = Settings.Secure.getInt(resolver, key, def);
+                item.expires = now + (item.observed ? 30_000 : 1_000);
+                return item.value;
+            } catch (RuntimeException ignored) {
+                return def;
             }
-            Integer v = CFG.get(key);
-            return v == null ? def : v;
         }
     }
 
@@ -738,20 +928,24 @@ public class Hook implements IXposedHookLoadPackage {
         return cfg(key, 1) == 1;
     }
 
-    private static boolean off(String key) {
+    static boolean off(String key) {
         return cfg(key, 0) == 1;
     }
 
     private void hookWhitelist(XC_LoadPackage.LoadPackageParam lp) {
         try {
-            XposedHelpers.findAndHookMethod("w4.y", lp.classLoader, "b",
+            XposedHelpers.findAndHookMethod(P.oww212 ? "c.f.b.e.f.o.b" : "w4.y",
+                    lp.classLoader, P.oww212 ? "a" : "b",
                     StatusBarNotification.class, new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam p) {
-                            if (on("fixow_bypass")) p.setResult(true);
+                            // A.142 的投递和撤回共用这个包名判断。
+                            if (on("fixow_bypass") || (P.oww212 && off("fixow_ntf_canpost"))) {
+                                p.setResult(true);
+                            }
                         }
                     });
-            XposedBridge.log("FixOw: whitelist gate w4.y.b hooked");
+            XposedBridge.log("FixOw: whitelist gate hooked");
         } catch (Throwable t) {
             XposedBridge.log("FixOw: whitelist hook failed");
             XposedBridge.log(t);
@@ -759,23 +953,22 @@ public class Hook implements IXposedHookLoadPackage {
     }
 
     private void hookKeyguardState(XC_LoadPackage.LoadPackageParam lp) {
-        // t1.w 是 SystemUI 自己的 KeyguardViewMediator：q(Bundle)=prepareLock 置锁，
-        // r(JJ)=解锁动画清锁，i() 读同一个 h:Z —— 跟着 OEM 状态机走，不额外发 binder 事务
+        // 两版都按原有锁屏状态机读写。A.142 同名重载分别接收 Bundle 与两个 long。
         try {
-            Class<?> cls = XposedHelpers.findClass("t1.w", lp.classLoader);
-            XposedHelpers.findAndHookMethod(cls, "q", android.os.Bundle.class, new XC_MethodHook() {
+            Class<?> cls = XposedHelpers.findClass(P.oww212 ? "c.f.b.a.F" : "t1.w", lp.classLoader);
+            XposedHelpers.findAndHookMethod(cls, P.oww212 ? "a" : "q", android.os.Bundle.class, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     sLocked = true;
                 }
             });
-            XposedHelpers.findAndHookMethod(cls, "r", long.class, long.class, new XC_MethodHook() {
+            XposedHelpers.findAndHookMethod(cls, P.oww212 ? "a" : "r", long.class, long.class, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     sLocked = false;
                 }
             });
-            XposedHelpers.findAndHookMethod(cls, "i", new XC_MethodHook() {
+            XposedHelpers.findAndHookMethod(cls, P.oww212 ? "e" : "i", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     Object r = p.getResult();
@@ -790,10 +983,11 @@ public class Hook implements IXposedHookLoadPackage {
     }
 
     private void hookPowerMenu(XC_LoadPackage.LoadPackageParam lp) {
+        String dialog = P.oww212 ? "c.f.b.e.l.i" : "y5.c";
         // 电源菜单是 4 个硬编码滑动项（关机/重启/表带模式/紧急呼叫），没有列表适配器可改
-        // 4 个条目各自独立分叉：0=始终显示 1=仅解锁 2=仅锁屏 3=始终隐藏（默认全 0，等于固件原样）
+        // 4 个条目各自独立分叉：0=跟随系统 1=仅解锁 2=仅锁屏 3=始终隐藏（默认全 0，等于固件原样）
         try {
-            XposedHelpers.findAndHookMethod("y5.c", lp.classLoader, "show", new XC_MethodHook() {
+            XposedHelpers.findAndHookMethod(dialog, lp.classLoader, "show", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     try {
@@ -813,15 +1007,25 @@ public class Hook implements IXposedHookLoadPackage {
                     }
                 }
             });
-            XposedBridge.log("FixOw: power menu y5.c.show hooked");
+            XposedBridge.log("FixOw: power menu show hooked");
         } catch (Throwable t) {
             XposedBridge.log("FixOw: power menu show hook failed");
             XposedBridge.log(t);
         }
-        // y5.c.k(Z)V 就是 OEM 自己开关轻智能模式那一行的地方（写 Ly5/c;.o），必须在它之后重刷
+        // 系统刷新轻智能模式条目时，先恢复原值，再重新应用用户设置。
         try {
-            XposedHelpers.findAndHookMethod("y5.c", lp.classLoader, "k", boolean.class,
+            XposedHelpers.findAndHookMethod(dialog, lp.classLoader, P.oww212 ? "a" : "k", boolean.class,
                     new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam p) {
+                            // 只处理当前对话框。
+                            if (HIDDEN_ROWS.isEmpty()) return;
+                            android.view.Window w = ((android.app.Dialog) p.thisObject).getWindow();
+                            if (w != null && w.peekDecorView() != null) {
+                                setRow(w.peekDecorView(), P.wristband, true);
+                            }
+                        }
+
                         @Override
                         protected void afterHookedMethod(MethodHookParam p) {
                             try {
@@ -832,13 +1036,14 @@ public class Hook implements IXposedHookLoadPackage {
                             }
                         }
                     });
-            XposedBridge.log("FixOw: power menu y5.c.k hooked");
+            XposedBridge.log("FixOw: power menu row refresh hooked");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: power menu k hook failed");
+            XposedBridge.log("FixOw: power menu row refresh failed");
             XposedBridge.log(t);
         }
         try {
-            XposedHelpers.findAndHookMethod("y5.p", lp.classLoader, "F", new XC_MethodHook() {
+            XposedHelpers.findAndHookMethod(P.oww212 ? "c.f.b.e.l.B" : "y5.p", lp.classLoader,
+                    P.oww212 ? "e" : "F", new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     try {
@@ -852,14 +1057,15 @@ public class Hook implements IXposedHookLoadPackage {
                     }
                 }
             });
-            XposedBridge.log("FixOw: power menu y5.p.F hooked");
+            XposedBridge.log("FixOw: power menu controller hooked");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: power menu F hook failed");
+            XposedBridge.log("FixOw: power menu controller failed");
             XposedBridge.log(t);
         }
         // 滑动完成统一走接口 y5.p$a.b(View,boolean)，invoke-interface 不会被 dexpreopt 内联
         try {
-            XposedHelpers.findAndHookMethod("y5.p$a", lp.classLoader, "b", View.class, boolean.class,
+            XposedHelpers.findAndHookMethod(P.oww212 ? "c.f.b.e.l.w" : "y5.p$a", lp.classLoader,
+                    P.oww212 ? "a" : "b", View.class, boolean.class,
                     new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam p) {
@@ -883,6 +1089,19 @@ public class Hook implements IXposedHookLoadPackage {
     }
 
     private void hookNotifRules(XC_LoadPackage.LoadPackageParam lp) {
+        gate(lp, "com.heytap.wearable.systemui.notification.receiver.SellModeReceiver", "onReceive",
+                "fixow_ntf_nosellclear", null, true, Context.class, android.content.Intent.class);
+        if (P.oww212) {
+            NotificationRules212.install(lp.classLoader);
+            // A.142 判断间隔是否 <= 10 秒，与 OWW221 的超时判断方向相反。
+            try {
+                Class<?> record = XposedHelpers.findClass("c.f.b.e.f.i.c", lp.classLoader);
+                gate(lp, "c.f.b.e.f.h.r", "b", "fixow_ntf_stale", true, false, record);
+            } catch (Throwable t) {
+                XposedBridge.log(t);
+            }
+            return;
+        }
         gate(lp, "com.heytap.wearable.systemui.notification.data.local.LocalNotificationService",
                 "f", "fixow_ntf_canpost", true, false, StatusBarNotification.class);
         gate(lp, "p5.g", "b", "fixow_ntf_nomode", new boolean[]{true, true, true}, false,
@@ -897,13 +1116,11 @@ public class Hook implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             XposedBridge.log("FixOw: stale gate skipped");
         }
-        gate(lp, "com.heytap.wearable.systemui.notification.receiver.SellModeReceiver", "onReceive",
-                "fixow_ntf_nosellclear", null, true, Context.class, android.content.Intent.class);
     }
 
     private void hookSysuiMisc(XC_LoadPackage.LoadPackageParam lp) {
-        gate(lp, "g4.e", "h", "fixow_ntf_keepopen", null, true);
-        gate(lp, "r1.a", "e", "fixow_aod_color", true, false, Context.class);
+        gate(lp, P.oww212 ? "c.f.b.e.f.b.k" : "g4.e", P.oww212 ? "e" : "h", "fixow_ntf_keepopen", null, true);
+        gate(lp, P.oww212 ? "c.f.a.a.b.a" : "r1.a", P.oww212 ? "a" : "e", "fixow_aod_color", true, false, Context.class);
         try {
             XposedHelpers.findAndHookMethod(
                     "com.heytap.wearable.keyguard.charge.LowBatteryAutoSwitchRsModeView",
@@ -926,7 +1143,7 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    /** mode: 0=始终显示 1=仅解锁显示 2=仅锁屏显示 3=始终隐藏 */
+    /** mode: 0=跟随系统 1=仅解锁显示 2=仅锁屏显示 3=始终隐藏 */
     private static boolean show(int mode, boolean locked) {
         switch (mode) {
             case 1:
@@ -944,12 +1161,12 @@ public class Hook implements IXposedHookLoadPackage {
         if (root == null) return;
         int off = cfg("fixow_pm_shutdown", 0), rst = cfg("fixow_pm_restart", 0);
         int smt = cfg("fixow_pm_smart", 0), sos = cfg("fixow_pm_sos", 0);
-        if ((off | rst | smt | sos) == 0) return;   // 全默认：完全不碰
+        if ((off | rst | smt | sos) == 0 && HIDDEN_ROWS.isEmpty()) return;   // 全默认：完全不碰
         boolean locked = sLocked;
-        setRow(root, 0x7f0901e3, show(off, locked));
-        setRow(root, 0x7f0901e1, show(rst, locked));
-        setRow(root, 0x7f0901e5, show(smt, locked));
-        setRow(root, 0x7f0901e4, show(sos, locked));
+        setRow(root, P.shutdown, show(off, locked));
+        setRow(root, P.reboot, show(rst, locked));
+        setRow(root, P.wristband, show(smt, locked));
+        setRow(root, P.sos, show(sos, locked));
         XposedBridge.log("FixOw: power menu rows off=" + off + " rst=" + rst + " smt=" + smt
                 + " sos=" + sos + " locked=" + locked);
     }
@@ -960,10 +1177,17 @@ public class Hook implements IXposedHookLoadPackage {
         if (s == null) return;
         ViewParent par = s.getParent();
         if (!(par instanceof View)) return;
-        int v = visible ? View.VISIBLE : View.GONE;
         View row = (View) par;
-        if (row.getVisibility() != v) row.setVisibility(v);
+        if (visible) {
+            Integer orig = HIDDEN_ROWS.remove(row);
+            if (orig != null && row.getVisibility() == View.GONE) row.setVisibility(orig);
+        } else if (row.getVisibility() != View.GONE) {
+            HIDDEN_ROWS.put(row, row.getVisibility());
+            row.setVisibility(View.GONE);
+        }
     }
+
+    private static final WeakHashMap<View, Integer> HIDDEN_ROWS = new WeakHashMap<>();
 
     /** 按开关改写目标方法的返回值；before=true 时连原方法一起跳过（void 方法传 forced=null）。 */
     private void gate(XC_LoadPackage.LoadPackageParam lp, String cls, String method, final String key,
@@ -991,21 +1215,24 @@ public class Hook implements IXposedHookLoadPackage {
 
     private void hookDetailCard(XC_LoadPackage.LoadPackageParam lp) {
         try {
-            Class<?> cls = XposedHelpers.findClass("e5.c", lp.classLoader);
-            XposedHelpers.findAndHookMethod(cls, "G", Context.class, new XC_MethodHook() {
+            Class<?> cls = XposedHelpers.findClass(P.oww212 ? "c.f.b.e.f.l.d.K" : "e5.c", lp.classLoader);
+            XposedHelpers.findAndHookMethod(cls, P.oww212 ? "a" : "G", Context.class, new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam p) {
                     if (!on("fixow_sw_detail")) return;
                     try {
                         Object self = p.thisObject;
-                        View card = (View) XposedHelpers.getObjectField(self, "u");
+                        View card = P.oww212 ? ((View) self).findViewById(0x7f090105)
+                                : (View) XposedHelpers.getObjectField(self, "u");
                         if (card == null) return;
                         int st = glassStyle();
-                        card.setBackground(new GlassDrawable(null, 30, st, true));
-                        View bg = card.findViewById(0x7f090285);
-                        if (bg != null) bg.setBackground(new ColorDrawable(0x00000000));
-                        View btn = card.findViewById(0x7f09005a);
-                        if (btn != null) btn.setBackground(new GlassDrawable(null, 24, st, true));
+                        setGlassBg(card, new GlassDrawable(null, 30, st, true));
+                        View bg = card.findViewById(P.detailBackground);
+                        if (bg != null) setGlassBg(bg, new ColorDrawable(0x00000000));
+                        for (int id : P.detailButtons) {
+                            View btn = card.findViewById(id);
+                            if (btn != null) ensureGlass(btn, 24);
+                        }
                         XposedBridge.log("FixOw: detail card glass applied");
                     } catch (Throwable t) {
                         XposedBridge.log(t);
@@ -1021,8 +1248,9 @@ public class Hook implements IXposedHookLoadPackage {
 
     private void hookIcon(XC_LoadPackage.LoadPackageParam lp) {
         try {
-            Class<?> item = XposedHelpers.findClass(
-                    "com.heytap.wearable.systemui.notification.sdk.bean.NotificationItem", lp.classLoader);
+            Class<?> item = XposedHelpers.findClass(P.oww212
+                    ? "com.heytap.wearable.systemui.notification.sdk.aidl.HistoryRecord"
+                    : "com.heytap.wearable.systemui.notification.sdk.bean.NotificationItem", lp.classLoader);
             XposedHelpers.findAndHookMethod(
                     "com.heytap.wearable.systemui.notification.sdk.internal.HistoryNotificationImpl",
                     lp.classLoader, "handleHistoryUpdate", item, new XC_MethodHook() {
@@ -1042,7 +1270,7 @@ public class Hook implements IXposedHookLoadPackage {
         try {
             Notification n = (Notification) XposedHelpers.callMethod(item, "getNotification");
             if (n == null || n.getLargeIcon() != null) return;
-            String pkg = (String) XposedHelpers.callMethod(item, "getPackageName");
+            String pkg = (String) XposedHelpers.callMethod(item, P.oww212 ? "getPkgName" : "getPackageName");
             Bitmap b = appIcon(pkg);
             if (b != null) XposedHelpers.setObjectField(n, "mLargeIcon", Icon.createWithBitmap(b));
         } catch (Throwable t) {
@@ -1100,35 +1328,28 @@ public class Hook implements IXposedHookLoadPackage {
     }
 
     private static int blurRadius() {
-        Context app = app();
-        if (app == null) return 16;
-        try {
-            return cfg("fixow_blur", 16);
-        } catch (Throwable t) {
-            return 16;
-        }
+        return Math.max(0, Math.min(24, cfg("fixow_blur", 16)));
     }
 
     private static int glassStyle() {
-        Context app = app();
-        if (app == null) return 0;
-        try {
-            return cfg("fixow_style", 0);
-        } catch (Throwable t) {
-            return 0;
-        }
+        return cfg("fixow_style", 0);
     }
 
-    private static Bitmap photoBase() {
-        if (sPhotoCache != null) return sPhotoCache;
+    private static synchronized Bitmap photoBase() {
         Context app = app();
         if (app == null) return null;
         try {
             String s = Settings.Secure.getString(app.getContentResolver(), "fixow_bg");
-            if (s == null || s.length() == 0) return null;
+            if (s == null || s.isEmpty()) {
+                sPhotoKey = null;
+                sPhotoCache = null;
+                return null;
+            }
+            if (sPhotoCache != null && s.equals(sPhotoKey)) return sPhotoCache;
             byte[] d = Base64.decode(s, Base64.DEFAULT);
             Bitmap b = BitmapFactory.decodeByteArray(d, 0, d.length);
             sPhotoCache = b;
+            sPhotoKey = s;
             return b;
         } catch (Throwable t) {
             return null;
@@ -1154,9 +1375,9 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private static Bitmap fallbackBase() {
+    private static Bitmap fallbackBase(int radius) {
         Bitmap b = photoBase();
-        if (b != null) return blur(b, blurRadius());
+        if (b != null) return blur(b, radius);
         return frostBase();
     }
 
@@ -1254,12 +1475,23 @@ public class Hook implements IXposedHookLoadPackage {
         }
     }
 
-    private static final java.util.WeakHashMap<View, Drawable> ORIG_BG = new java.util.WeakHashMap<>();
-    private static final java.util.WeakHashMap<View, int[]> ORIG_CD = new java.util.WeakHashMap<>();
+    private static final WeakHashMap<View, Drawable> ORIG_BG = new WeakHashMap<>();
+    private static final WeakHashMap<View, int[]> ORIG_CD = new WeakHashMap<>();
 
     private static void setGlassBg(View v, Drawable d) {
         if (!ORIG_BG.containsKey(v)) ORIG_BG.put(v, v.getBackground());
         v.setBackground(d);
+    }
+
+    // onDraw 里调用：已经是同风格玻璃就不要再 setBackground，否则会不断触发重绘
+    private static void ensureGlass(View v, float radius) {
+        int st = glassStyle();
+        Drawable bg = v.getBackground();
+        if (bg instanceof GlassDrawable) {
+            GlassDrawable glass = (GlassDrawable) bg;
+            if (glass.style == st && glass.radius == radius && glass.translucent) return;
+        }
+        setGlassBg(v, new GlassDrawable(null, radius, st, true));
     }
 
     private static void restoreBg(View v) {
@@ -1284,7 +1516,7 @@ public class Hook implements IXposedHookLoadPackage {
 
     private static int applyHealthButtons(View pager) {
         int n = 0;
-        for (int id : HEALTH_BTNS) {
+        for (int id : P.healthButtons) {
             List<View> l = new ArrayList<>();
             collectById(pager, id, l);
             for (View b : l) {
@@ -1356,20 +1588,16 @@ public class Hook implements IXposedHookLoadPackage {
         }
 
         @Override
-        public void draw(Canvas c) {
-            Rect b = getBounds();
+        protected void onBoundsChange(Rect b) {
             rf.set(b);
             path.reset();
+            if (b.isEmpty()) return;
             path.addRoundRect(rf, radius, radius, Path.Direction.CW);
-            c.save();
-            c.clipPath(path);
             if (shader != null && baseW > 0 && baseH > 0) {
-                matrix.reset();
                 matrix.setScale(b.width() / (float) baseW, b.height() / (float) baseH);
+                matrix.postTranslate(b.left, b.top);
                 shader.setLocalMatrix(matrix);
             }
-            if (fill.getShader() != null) c.drawRoundRect(rf, radius, radius, fill);
-            else c.drawRect(rf, fill);
             tint.setShader(new LinearGradient(b.left, b.top, b.left, b.bottom,
                     translucent
                             ? new int[]{0x10FFFFFF, 0x05FFFFFF, 0x00000000, 0x08000000}
@@ -1379,8 +1607,15 @@ public class Hook implements IXposedHookLoadPackage {
                             ? new int[]{0x14FFFFFF, 0x08FFFFFF, 0x00000000, 0x11000000}
                             : new int[]{0x3DFFFFFF, 0x14FFFFFF, 0x0AFFFFFF, 0x22000000},
                     new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        public void draw(Canvas c) {
+            if (rf.isEmpty()) return;
+            c.save();
+            c.clipPath(path);
+            c.drawRect(rf, fill);
             c.drawRect(rf, tint);
-            tint.setShader(null);
             c.restore();
             c.drawRoundRect(rf, radius, radius, stroke);
         }

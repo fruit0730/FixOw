@@ -17,13 +17,14 @@ jobs:
         uses: android-actions/setup-android@v3
       - name: Build unsigned APK
         run: |
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p out
           "$BT/aapt2" compile --dir res -o out/res.zip
           "$BT/aapt2" link -o out/base.apk --manifest AndroidManifest.xml -I "$ANDROID_HOME/platforms/android-35/android.jar" --java out/gen -A assets out/res.zip
-          mkdir -p out/classes
-          javac --release 17 -classpath "$ANDROID_HOME/platforms/android-35/android.jar" -sourcepath stubs -d out/classes src/cn/classfruit/fixow/Hook.java src/cn/classfruit/fixow/MainActivity.java out/gen/cn/classfruit/fixow/R.java
-          "$BT/d8" --release --lib "$ANDROID_HOME/platforms/android-35/android.jar" --output out/dex out/classes/cn/classfruit/fixow/*.class
+          mkdir -p out/classes out/dex
+          javac --release 11 -classpath "$ANDROID_HOME/platforms/android-35/android.jar" -sourcepath stubs -d out/classes src/cn/classfruit/fixow/NotificationRules212.java src/cn/classfruit/fixow/WatchProfile.java src/cn/classfruit/fixow/Hook.java src/cn/classfruit/fixow/MainActivity.java out/gen/cn/classfruit/fixow/R.java
+          "$BT/d8" --release --min-api 24 --classpath out/classes --lib "$ANDROID_HOME/platforms/android-35/android.jar" --output out/dex out/classes/cn/classfruit/fixow/*.class
           python3 - <<'PY'
           import zipfile
           zin = zipfile.ZipFile('out/base.apk'); zout = zipfile.ZipFile('out/unsigned.apk', 'w', zipfile.ZIP_DEFLATED)
@@ -33,6 +34,7 @@ jobs:
           zout.write('out/dex/classes.dex', 'classes.dex'); zout.close(); zin.close()
           PY
           "$BT/zipalign" -f 4 out/unsigned.apk FixOw-unsigned.apk
+          "$BT/zipalign" -c 4 FixOw-unsigned.apk
       - uses: actions/upload-artifact@v4
         with:
           name: FixOw-unsigned

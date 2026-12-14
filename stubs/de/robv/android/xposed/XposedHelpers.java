@@ -1,8 +1,13 @@
 package de.robv.android.xposed;
 
 public class XposedHelpers {
+    // Test-only capture for simulated callbacks. Nothing under stubs/ goes into classes.dex.
+    public static final java.util.Map<String, XC_MethodHook> hooks = new java.util.HashMap<>();
+
     public static XC_MethodHook.Unhook findAndHookMethod(String className, ClassLoader classLoader,
             String methodName, Object... parameterTypesAndCallback) {
+        hooks.put(className + "." + methodName,
+                (XC_MethodHook) parameterTypesAndCallback[parameterTypesAndCallback.length - 1]);
         return null;
     }
 
