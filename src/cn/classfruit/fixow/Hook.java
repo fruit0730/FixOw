@@ -80,6 +80,7 @@ public class Hook implements IXposedHookLoadPackage {
             AllFilesAccess212.install(lp.classLoader);
             MediaProjection212.install(lp.classLoader);
             NativeSettings212.install(lp.classLoader);
+            FuckTemp212.install(lp.classLoader);
             return;
         }
         if ("com.android.settings".equals(pkg)) {
@@ -109,6 +110,7 @@ public class Hook implements IXposedHookLoadPackage {
             hookDetailCard(lp);
             hookVolumeBar(lp);
             hookKeyguardPin(lp);
+            if (P.a142) FuckTemp212.installSystemUI(lp.classLoader);
         } else if (LAUNCHER.equals(lp.packageName)) {
             hookIcon(lp);
             hookSbnIcon(lp);

@@ -25,6 +25,7 @@ javac --release 11 -classpath "$ANDROID_JAR" -sourcepath stubs -d classes \
   src/cn/classfruit/fixow/AllFilesSettings212.java \
   src/cn/classfruit/fixow/NativeSettings212.java src/cn/classfruit/fixow/NativeSettingsCompat212.java \
   src/cn/classfruit/fixow/NativeSettingsTheme212.java src/cn/classfruit/fixow/FuckSettings212.java \
+  src/cn/classfruit/fixow/FuckTemp212.java \
   gen/cn/classfruit/fixow/R.java
 
 "$BUILD_TOOLS/d8" --release --min-api 24 --classpath classes --lib "$ANDROID_JAR" --output dexout \

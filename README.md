@@ -35,6 +35,7 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
    - **媒体投影授权页（录屏 / 投屏 / 截屏）**：A.142 没有 `com.android.systemui`，框架的 `MediaProjectionPermissionActivity` 缺失，使用 MediaProjection 的第三方应用会闪退；FixOw 移植了 AOSP 的授权对话框和布局/文案，并在 system_server 只把缺失的组件重定向到这个 Activity，应用走标准 `createScreenCaptureIntent()` 流程即可弹出原生风格授权框。
    - **FuckTheme**（默认开）：解锁 AOSP 原生设置页的日/夜主题，让原生设置跟随系统深色模式；同时恢复原生浅色主题下被错误覆盖的 `colorPrimaryDark`（关于页“机主”容器、电池页头部）并覆盖到移动网络等非 `SettingsActivity` 页面。OPPO 自己的主设置/桌面/SystemUI 仍保持 OPPO 深色。只需要「设置」作用域。
    - **FuckSettings**（默认开）：在 OPPO 设置主界面（`SettingsMainActivity`）列表最底部注入「原生设置」入口，点击进入 AOSP 顶层 `SubSettings`。需要「设置」作用域；入口点击的 action 重定向还需要「系统框架」作用域。
+   - **FuckTemp**（默认开）：OPPO 的 `WatchTempController` 在高温时会调用 `TelephonyManager.setRadioPower(false)` 切断基带；FuckTemp 拦截该动作，保留基带和降亮度，并把 HeySystemUI 的「手表温度较高」弹窗替换为一条系统通知（标题沿用 `temp_high_title`，内容为“将暂时调低亮度以降低手表温度。你可以尝试停止使用一些应用，如音乐、导航类应用。”）。需要「系统框架」+ HeySystemUI 作用域；更高温的自动关机倒计时、低温/充电电池告警仍保留。
 6. **可配置**（模块内 UI）：
    - 选择背景照片（取不到表盘的页面用这张照片做高斯模糊底）
    - 模糊强度（0–24）
@@ -51,7 +52,7 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 ## 环境
 
 - 手表：OPPO Watch（OWW221 实测），Android 11，已 Root + Magisk + LSPosed
-- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`；A.142 的无线调试确认弹窗、FuckTheme、FuckSettings 和所有文件访问设置页的开关需要「设置」（`com.android.settings`）作用域；FuckPMS、所有文件访问设置页、媒体投影授权页、亮度重定向以及 FuckSettings 入口点击的 action 重定向需要「系统框架」作用域（`system`）
+- 作用域：`com.heytap.wearable.systemui`、`com.heytap.wearable.launcher`、`com.heytap.wearable.healthcenter`；A.142 的无线调试确认弹窗、FuckTheme、FuckSettings 和所有文件访问设置页的开关需要「设置」（`com.android.settings`）作用域；FuckPMS、所有文件访问设置页、媒体投影授权页、亮度重定向、FuckSettings 入口点击的 action 重定向以及 FuckTemp 需要「系统框架」作用域（`system`）；FuckTemp 还需要 HeySystemUI 作用域
 - 权限：安装后需授予 `WRITE_SECURE_SETTINGS`（用于保存配置）：
 
 ```bash
@@ -89,6 +90,7 @@ adb shell pm grant cn.classfruit.fixow android.permission.WRITE_SECURE_SETTINGS
 | `fixow_pms` | FuckPMS：A.142 忽略厂商读取应用列表权限检查（默认 1，需系统框架） |
 | `fixow_theme` | FuckTheme：解锁原生设置日/夜主题（默认 1，需设置作用域） |
 | `fixow_settings` | FuckSettings：在 OPPO 设置主页底部加入原生设置入口（默认 1，需设置作用域；点击还需系统框架） |
+| `fixow_temp` | FuckTemp：高温时不切断基带，并把「手表温度较高」弹窗改为系统通知（默认 1，需系统框架 + HeySystemUI） |
 | `fixow_sw_tiles` | 控制中心磁贴玻璃（默认 1） |
 | `fixow_sw_bg` | 面板模糊背景（默认 1） |
 | `fixow_sw_notif` | 通知中心卡片玻璃（默认 1） |
@@ -123,6 +125,7 @@ SystemUI 行为开关默认全部关闭。玻璃 UI 除锁屏背景模糊外默�
 - 电源菜单默认选项改名为“跟随系统”。选取大图时先降采样，再裁剪到 189×248。
 - A.142 新增「设置」作用域的无线调试网络确认弹窗，以及「系统框架」作用域的 FuckPMS：只跳过厂商的 `GET_INSTALLED_APPS` 检查，应用列表仍按 Android 原生包可见性过滤。
 - A.142 原生设置兼容：Wi-Fi 旧入口改到 `WifiSettings2`；已连接设备/连接偏好设置修复 Slice 布局与打印服务空指针；亮度行改到 OPPO 显示页；护眼模式 SeekBar 兼容；无 OPP 蓝牙文件接收页时自动隐藏“通过蓝牙收到的文件”入口；FuckTheme 解锁原生设置日/夜主题；FuckSettings 在 OPPO 设置主页底部加入原生设置入口。
+- A.142 高温温控：FuckTemp 拦截 system_server `WatchTempController.turnOffModem()`，不再切断基带；HeySystemUI 的「手表温度较高」弹窗改为系统通知，保留降亮度、超高温关机倒计时及电池/低温告警。
 - 同一「系统框架」作用域会放行原生「所有文件访问」设置页的外部启动，修复应用请求该权限时被 exported 检查拒绝并闪退的问题。
 - A.142 补回 MediaProjection 授权弹窗（移植 AOSP 的 `MediaProjectionPermissionActivity` 及其布局/图标/中英文案），修复第三方录屏、投屏和基于 MediaProjection 的截屏应用闪退。
 
