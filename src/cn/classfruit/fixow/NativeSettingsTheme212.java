@@ -18,17 +18,20 @@ import de.robv.android.xposed.XposedHelpers;
  * A.142's AppTheme is a dark-only HeyTap theme and every native Settings activity inherits it.
  * SettingsActivity only switches to Theme.SubSettings *after* SettingsBaseActivity has already
  * inflated its layout, so the dark AppTheme stays visible even when dark mode is off. We apply
- * the proper Settings theme before inflation, then overlay the framework day/night theme. For
- * day mode we also re-apply Theme.DeviceDefault.Settings so colorPrimaryDark (used by the
- * EntityHeader used on the About page and the battery header) stays the light Settings value
- * instead of Material's dark primary-dark. FuckTheme can be disabled from the FixOw UI.
+ * the proper Settings theme before inflation, then overlay the framework day/night theme.
+ * For day mode we also apply Theme.Material.Light.LightStatusBar, which sets colorPrimaryDark
+ * to material_grey_300 (#e0e0e0). EntityHeader (About "owner" header, battery header) uses
+ * colorPrimaryDark as its background, while plain Material.Light sets it to material_grey_600
+ * (a dark strip). Do NOT use Theme.DeviceDefault.Settings for this: on the watch its (watch)
+ * variant resolves to the dark Theme.DeviceDefault, which undoes the day theme entirely.
+ * FuckTheme can be disabled from the FixOw UI.
  */
 final class NativeSettingsTheme212 {
     static final String KEY = "fixow_theme";
     private static boolean sLogged;
     private static int sThemeSettings = -1;
     private static int sThemeSubSettings = -1;
-    private static int sDeviceDefaultSettings = -1;
+    private static int sLightStatusBarTheme = -1;
 
     private NativeSettingsTheme212() {}
 
@@ -114,17 +117,17 @@ final class NativeSettingsTheme212 {
             } else {
                 activity.getTheme().applyStyle(
                         android.R.style.Theme_Material_Light, true);
-                // Restore Settings-specific light colors. Material.Light's colorPrimaryDark is
-                // material_grey_600, which makes EntityHeader (About "owner" header, battery
-                // header) a dark strip; Theme.DeviceDefault.Settings uses the light Settings
-                // primary-dark instead. It cannot override preferenceTheme (an app attr), so
-                // the Settings preference styles from the base theme remain intact.
-                if (sDeviceDefaultSettings == -1) {
-                    sDeviceDefaultSettings = activity.getResources().getIdentifier(
-                            "Theme.DeviceDefault.Settings", "style", "android");
-                    if (sDeviceDefaultSettings == 0) sDeviceDefaultSettings = 0x01030223;
+                // Material.Light's colorPrimaryDark is material_grey_600, which makes
+                // EntityHeader (About "owner" header, battery header) a dark strip. The
+                // framework Theme.Material.Light.LightStatusBar has no watch/dark variant and
+                // sets colorPrimaryDark to material_grey_300 (#e0e0e0), restoring light headers
+                // without overriding the day window/background colors or preferenceTheme.
+                if (sLightStatusBarTheme == -1) {
+                    sLightStatusBarTheme = activity.getResources().getIdentifier(
+                            "Theme.Material.Light.LightStatusBar", "style", "android");
+                    if (sLightStatusBarTheme == 0) sLightStatusBarTheme = 0x010302d5;
                 }
-                activity.getTheme().applyStyle(sDeviceDefaultSettings, true);
+                activity.getTheme().applyStyle(sLightStatusBarTheme, true);
             }
         } catch (Throwable t) {
             XposedBridge.log("FixOw: A.142 FuckTheme overlay failed");
