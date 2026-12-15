@@ -90,8 +90,16 @@ public class MainActivity extends Activity {
         Switch swPms = findViewById(R.id.sw_pms);
         swPms.setChecked(Settings.Secure.getInt(getContentResolver(), AppListPermission212.KEY, 1) == 1);
         swPms.setOnCheckedChangeListener((b, v) -> write(AppListPermission212.KEY, v));
+        Switch swTheme = findViewById(R.id.sw_theme);
+        swTheme.setChecked(NativeSettingsTheme212.enabled(this));
+        swTheme.setOnCheckedChangeListener((b, v) -> write(NativeSettingsTheme212.KEY, v));
+        Switch swSettings = findViewById(R.id.sw_settings);
+        swSettings.setChecked(FuckSettings212.enabled(this));
+        swSettings.setOnCheckedChangeListener((b, v) -> write(FuckSettings212.KEY, v));
         if (!WatchProfile.CURRENT.a142) {
             swPms.setVisibility(android.view.View.GONE);
+            swTheme.setVisibility(android.view.View.GONE);
+            swSettings.setVisibility(android.view.View.GONE);
             findViewById(R.id.tv_hdr_vendor).setVisibility(android.view.View.GONE);
         }
 
@@ -166,7 +174,7 @@ public class MainActivity extends Activity {
                 + versionStatus("HeySystemUI", WatchProfile.SYSUI)
                 + versionStatus("Launcher", WatchProfile.LAUNCHER)
                 + versionStatus("健康中心", WatchProfile.HEALTH)
-                + "无线调试确认弹窗需勾选「设置」；FuckPMS 需勾选「系统框架」并整机重启。\n"
+                + "无线调试弹窗与 FuckTheme/FuckSettings 需勾选「设置」；FuckPMS 需勾选「系统框架」并整机重启；FuckSettings 的入口点击还需「系统框架」。\n"
                 + "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n"
                 + "长按「发送测试通知」可延时 10 秒，方便摘表。两次测试请间隔 4 秒。\n"
                 : "";
