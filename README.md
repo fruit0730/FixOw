@@ -158,3 +158,5 @@ Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按�
 
 - 内置热点：不再依赖热点管家 App；把 root_hot_point 引擎并入 FixOw，原生 WLAN 热点页开关/名字/密码/安全性照常使用，底层由 FixOw root 引擎启停（首次需给 FixOw 授 root）。
 - 存储空间管理器：原生存储 → 管理存储空间 闪退修复，需在 LSPosed 额外勾选 `com.android.storagemanager` 作用域。
+
+- 热点进阶修复：开启后修改 SSID/密码/安全性会自动用新配置重启内置引擎；TetherSettings 的 WLAN 热点摘要与 NetworkDashboard 的「热点和网络共享」摘要会随引擎状态同步（已开启热点/已连接/正在开启等）。

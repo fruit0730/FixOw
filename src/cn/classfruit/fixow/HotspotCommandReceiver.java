@@ -80,6 +80,8 @@ public class HotspotCommandReceiver extends BroadcastReceiver {
             String out = su(command, null, 60000);
             JSONObject j = parse(out);
             if (j != null && j.optBoolean("ok", false)) {
+                // HOTSPOT_SETTLE: keep the native page in "starting" until the fresh AP is ready
+                try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
                 putState(ctx, "on", "");
                 putString(ctx, SSID_KEY, ssid);
             } else {
