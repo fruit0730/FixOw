@@ -151,3 +151,5 @@ Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按�
 - 原生设置「热点和网络共享」隐藏不可用的 WLAN 热点行（vendor HAL 无法创建 SoftAP），保留 USB/蓝牙/以太共享。
 - FuckTemp 真机验证通过充电 49°C 模拟：弹窗被拦截、基带断电被拦截并发出系统通知（标题“手表温度较高”，指定正文）。
 - 新增 FuckWLAN 开关（离线实现，默认开，需系统框架+设置）：尝试阻止 NetworkStack 触发的无网络自动断开并抑制 no_internet 错误弹窗；尚待真机验证。
+
+- FuckWLAN（离线精确版）：反汇编 InProcessNetworkStack 后确认 OPPO 在 `NetworkMonitor$CheckThread.run()` 里对非 204 探测结果执行 `WifiManager.disableNetwork`+`disconnect`+`WifiErrorDialog`；FuckWLAN 开启时跳过该线程，保留 Wi-Fi 连接且不弹断开提示。可按需勾选 `com.android.networkstack.inprocess` 作用域（in-process 场景 system 已够）。

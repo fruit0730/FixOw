@@ -75,6 +75,10 @@ public class Hook implements IXposedHookLoadPackage {
     @Override
     public void handleLoadPackage(final XC_LoadPackage.LoadPackageParam lp) {
         String pkg = lp.packageName;
+        if ("com.android.networkstack.inprocess".equals(pkg)) {
+            FuckWlan212.installNetworkStack(lp.classLoader);
+            return;
+        }
         if ("android".equals(pkg)) {
             AppListPermission212.install(lp.classLoader);
             AllFilesAccess212.install(lp.classLoader);

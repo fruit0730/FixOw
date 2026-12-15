@@ -47,6 +47,7 @@ final class FuckWlan212 {
 
     static void install(final ClassLoader loader) {
         if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        installNetworkStack(loader);
         try {
             Class<?> cls = XposedHelpers.findClass(WIFI_SERVICE, loader);
             XposedHelpers.findAndHookMethod(cls, "disconnect", new XC_MethodHook() {
@@ -80,6 +81,41 @@ final class FuckWlan212 {
             XposedBridge.log(TAG + " Wi-Fi disconnect guard installed");
         } catch (Throwable t) {
             XposedBridge.log(TAG + " Wi-Fi disconnect guard failed to install");
+            XposedBridge.log(t);
+        }
+    }
+
+    /**
+     * Exact OPPO auto-disconnect hook. OPPO added NetworkMonitor$CheckThread.run(): after a
+     * captive-portal probe it treats any HTTP result other than 204 as a failure:
+     *   - 302 (captive portal): WifiManager.disableNetwork(netId) + disconnect() + WifiErrorDialog(Wifi_redirect)
+     *   - anything else (no internet): disableNetwork(netId) + disconnect() + WifiErrorDialog(no_internet)
+     * It runs inside the in-process NetworkStack in system_server. Skipping this helper thread's
+     * run() when FuckWLAN is on removes both the auto-disconnect and its error dialog.
+     */
+    static void installNetworkStack(final ClassLoader loader) {
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        try {
+            XposedHelpers.findAndHookMethod(
+                    "com.android.server.connectivity.NetworkMonitor$CheckThread", loader, "run",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                Object nm = XposedHelpers.getObjectField(param.thisObject, "this$0");
+                                Context c = (Context) XposedHelpers.getObjectField(nm, "mContext");
+                                if (c == null || !enabled(c)) return;
+                                param.setResult(null);
+                                XposedBridge.log(TAG + " blocked NetworkMonitor$CheckThread auto-disconnect/dialog");
+                            } catch (Throwable t) {
+                                XposedBridge.log(TAG + " CheckThread guard failed");
+                                XposedBridge.log(t);
+                            }
+                        }
+                    });
+            XposedBridge.log(TAG + " NetworkMonitor CheckThread guard installed");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " NetworkMonitor CheckThread guard failed to install");
             XposedBridge.log(t);
         }
     }
