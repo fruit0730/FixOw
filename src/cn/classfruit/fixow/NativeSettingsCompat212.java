@@ -38,6 +38,8 @@ final class NativeSettingsCompat212 {
     private static final String WIFI_TETHER_CONTROLLER =
             "com.android.settings.wifi.tether.WifiTetherPreferenceController";
     private static final String KEY_WIFI_TETHER = "wifi_tether";
+    private static final String ROOT_HOTSPOT_PKG = "cn.classfruit.hotpoint";
+    private static final String ROOT_HOTSPOT_ACTIVITY = "cn.classfruit.hotpoint.MainActivity";
 
     private NativeSettingsCompat212() {}
 
@@ -187,15 +189,33 @@ final class NativeSettingsCompat212 {
     }
 
     /**
-     * A.142's Wi-Fi vendor HAL cannot create a SoftAP interface:
-     *   WifiNative: Failed to create AP iface in vendor HAL
-     *   SoftApManager: setup failure when creating ap interface.
-     * Tapping the WLAN hotspot switch therefore starts tethering, fails immediately and returns
-     * to TetherSettings where the row shows "出错" (WifiTetherPreferenceController's error state).
-     * Bluetooth/USB/Ethernet tethering do not use SoftAP and stay available. We cannot fix the
-     * vendor HAL from Settings, so hide only the unsupported wifi_tether row on TetherSettings;
-     * the page and the other tethering controls remain untouched.
+     * A.142's Wi-Fi vendor HAL cannot create a SoftAP interface (WifiNative: Failed to create AP
+     * iface in vendor HAL / SoftApManager: setup failure when creating ap interface), so the
+     * framework's native WLAN hotspot toggle always fails and returns to TetherSettings showing
+     * "error". The standalone root app root_hot_point (cn.classfruit.hotpoint) bypasses the HAL:
+     * it creates a separate ap0 interface via nl80211 and runs hostapd/dnsmasq/NAT itself.
+     * If that app is installed, keep the WLAN hotspot row and make it open the Hotspot Manager
+     * (summary tells the user it is managed by root); otherwise hide the broken row as before.
      */
+    private static boolean rootHotspotAvailable(Context context) {
+        if (context == null) return false;
+        try {
+            Intent intent = new Intent().setClassName(ROOT_HOTSPOT_PKG, ROOT_HOTSPOT_ACTIVITY);
+            return context.getPackageManager().resolveActivity(intent, 0) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isChineseLocale(Context context) {
+        try {
+            String lang = context.getResources().getConfiguration().getLocales().get(0).getLanguage();
+            return lang != null && lang.toLowerCase(java.util.Locale.ROOT).startsWith("zh");
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     private static void installTetherFix(final ClassLoader loader) {
         try {
             XposedHelpers.findAndHookMethod(WIFI_TETHER_CONTROLLER, loader, "displayPreference",
@@ -203,22 +223,63 @@ final class NativeSettingsCompat212 {
                         @Override
                         protected void afterHookedMethod(MethodHookParam param) {
                             try {
+                                Context context = controllerContext(param.thisObject);
                                 Object screen = param.args[0];
                                 Object pref = XposedHelpers.callMethod(
                                         screen, "findPreference", KEY_WIFI_TETHER);
-                                if (pref != null) {
+                                if (pref == null) return;
+                                if (rootHotspotAvailable(context)) {
+                                    String summary = isChineseLocale(context)
+                                            ? "由热点管家（root）管理"
+                                            : "Managed by Hotspot Manager (root)";
+                                    XposedHelpers.callMethod(pref, "setSummary", summary);
+                                    XposedBridge.log("FixOw: A.142 kept WLAN hotspot row -> root hotspot manager");
+                                } else {
                                     XposedHelpers.callMethod(screen, "removePreference", pref);
                                     XposedBridge.log("FixOw: A.142 hid unsupported WLAN hotspot row");
                                 }
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 WLAN hotspot hide failed");
+                                XposedBridge.log("FixOw: A.142 WLAN hotspot setup failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 WLAN hotspot hide hook installed");
+            XposedHelpers.findAndHookMethod("com.android.settings.TetherSettings", loader,
+                    "onPreferenceTreeClick", "androidx.preference.Preference",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                Object key = XposedHelpers.callMethod(param.args[0], "getKey");
+                                if (!KEY_WIFI_TETHER.equals(key)) return;
+                                Object fragment = param.thisObject;
+                                Context context = null;
+                                try {
+                                    context = (Context) XposedHelpers.callMethod(fragment, "getContext");
+                                } catch (Throwable ignored) {
+                                }
+                                if (context == null) {
+                                    try {
+                                        context = (Context) XposedHelpers.callMethod(fragment, "getActivity");
+                                    } catch (Throwable ignored) {
+                                    }
+                                }
+                                if (!rootHotspotAvailable(context)) return;
+                                Intent intent = new Intent()
+                                        .setClassName(ROOT_HOTSPOT_PKG, ROOT_HOTSPOT_ACTIVITY)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                context.startActivity(intent);
+                                param.setResult(Boolean.TRUE);
+                                XposedBridge.log("FixOw: A.142 opened root hotspot manager from TetherSettings");
+                            } catch (Throwable t) {
+                                XposedBridge.log("FixOw: A.142 opening root hotspot manager failed");
+                                XposedBridge.log(t);
+                            }
+                        }
+                    });
+            XposedBridge.log("FixOw: A.142 WLAN hotspot bridge installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 WLAN hotspot hide hook failed");
+            XposedBridge.log("FixOw: A.142 WLAN hotspot bridge failed");
             XposedBridge.log(t);
         }
     }
