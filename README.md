@@ -122,7 +122,7 @@ SystemUI 行为开关默认全部关闭。玻璃 UI 除锁屏背景模糊外默�
 - PIN 数字键与锁屏背景分别控制。关闭后恢复模块改动过的背景，保留系统后来设置的新背景。
 - 电源菜单默认选项改名为“跟随系统”。选取大图时先降采样，再裁剪到 189×248。
 - A.142 新增「设置」作用域的无线调试网络确认弹窗，以及「系统框架」作用域的 FuckPMS：只跳过厂商的 `GET_INSTALLED_APPS` 检查，应用列表仍按 Android 原生包可见性过滤。
-- A.142 原生设置兼容：Wi-Fi 旧入口改到 `WifiSettings2`；已连接设备/连接偏好设置修复 Slice 布局与打印服务空指针；亮度行改到 OPPO 显示页；护眼模式 SeekBar 兼容；FuckTheme 解锁原生设置日/夜主题；FuckSettings 在 OPPO 设置主页底部加入原生设置入口。
+- A.142 原生设置兼容：Wi-Fi 旧入口改到 `WifiSettings2`；已连接设备/连接偏好设置修复 Slice 布局与打印服务空指针；亮度行改到 OPPO 显示页；护眼模式 SeekBar 兼容；无 OPP 蓝牙文件接收页时自动隐藏“通过蓝牙收到的文件”入口；FuckTheme 解锁原生设置日/夜主题；FuckSettings 在 OPPO 设置主页底部加入原生设置入口。
 - 同一「系统框架」作用域会放行原生「所有文件访问」设置页的外部启动，修复应用请求该权限时被 exported 检查拒绝并闪退的问题。
 - A.142 补回 MediaProjection 授权弹窗（移植 AOSP 的 `MediaProjectionPermissionActivity` 及其布局/图标/中英文案），修复第三方录屏、投屏和基于 MediaProjection 的截屏应用闪退。
 

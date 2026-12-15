@@ -1,11 +1,13 @@
 package cn.classfruit.fixow;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.TypedArray;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Toast;
 
 import java.lang.reflect.Method;
 
@@ -28,6 +30,11 @@ final class NativeSettingsCompat212 {
     private static final String SLICE_PREFERENCE = "com.android.settings.slices.SlicePreference";
     private static final String PRINT_CONTROLLER =
             "com.android.settings.print.PrintSettingPreferenceController";
+    private static final String BT_FILES_CONTROLLER =
+            "com.android.settings.bluetooth.BluetoothFilesPreferenceController";
+    private static final String BT_TRANSFER_HISTORY =
+            "com.android.bluetooth.action.TransferHistory";
+    private static final String KEY_BT_RECEIVED_FILES = "bt_received_files";
 
     private NativeSettingsCompat212() {}
 
@@ -35,6 +42,7 @@ final class NativeSettingsCompat212 {
         if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
         installSliceFix(loader);
         installPrintFix(loader);
+        installBluetoothFilesFix(loader);
     }
 
     private static void installSliceFix(final ClassLoader loader) {
@@ -120,6 +128,107 @@ final class NativeSettingsCompat212 {
             XposedBridge.log("FixOw: A.142 print controller guard failed");
             XposedBridge.log(t);
         }
+    }
+
+    /**
+     * A.142/AOSP keeps the "Files received via Bluetooth" preference
+     * (BluetoothFilesPreferenceController, key bt_received_files), but the OPP transfer-history
+     * activity in com.android.bluetooth is gated by @bool/profile_supported_opp. On the watch
+     * that bool is false (or the component is stripped), so handlePreferenceTreeClick launches
+     * Intent { act=com.android.bluetooth.action.TransferHistory } with no resolver and the
+     * uncaught ActivityNotFoundException crashes Settings. Hide the row when no activity can
+     * handle it, and guard the click so it cannot crash if the row is already on screen.
+     */
+    private static void installBluetoothFilesFix(final ClassLoader loader) {
+        try {
+            XposedHelpers.findAndHookMethod(BT_FILES_CONTROLLER, loader,
+                    "getAvailabilityStatus", new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            Object result = param.getResult();
+                            if (result instanceof Integer && (Integer) result == 0
+                                    && !hasBluetoothTransferHistory(param.thisObject)) {
+                                param.setResult(3);
+                            }
+                        }
+                    });
+            XposedHelpers.findAndHookMethod(BT_FILES_CONTROLLER, loader,
+                    "displayPreference", "androidx.preference.PreferenceScreen",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            if (hasBluetoothTransferHistory(param.thisObject)) return;
+                            try {
+                                Object screen = param.args[0];
+                                Object pref = XposedHelpers.callMethod(
+                                        screen, "findPreference", KEY_BT_RECEIVED_FILES);
+                                if (pref != null) {
+                                    XposedHelpers.callMethod(screen, "removePreference", pref);
+                                    XposedBridge.log("FixOw: A.142 hid Bluetooth received-files entry");
+                                }
+                            } catch (Throwable t) {
+                                XposedBridge.log("FixOw: A.142 Bluetooth files hide failed");
+                                XposedBridge.log(t);
+                            }
+                        }
+                    });
+            XposedHelpers.findAndHookMethod(BT_FILES_CONTROLLER, loader,
+                    "handlePreferenceTreeClick", "androidx.preference.Preference",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void beforeHookedMethod(MethodHookParam param) {
+                            try {
+                                Object key = XposedHelpers.callMethod(param.args[0], "getKey");
+                                if (!KEY_BT_RECEIVED_FILES.equals(key)) return;
+                                if (hasBluetoothTransferHistory(param.thisObject)) return;
+                                Context context = controllerContext(param.thisObject);
+                                if (context != null) {
+                                    Toast.makeText(context,
+                                            "此手表没有可用的蓝牙文件接收页面",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                                param.setResult(true);
+                                XposedBridge.log("FixOw: A.142 blocked unavailable Bluetooth received-files page");
+                            } catch (Throwable t) {
+                                XposedBridge.log("FixOw: A.142 Bluetooth files click guard failed");
+                                XposedBridge.log(t);
+                            }
+                        }
+                    });
+            XposedBridge.log("FixOw: A.142 Bluetooth received-files guard installed");
+        } catch (Throwable t) {
+            XposedBridge.log("FixOw: A.142 Bluetooth received-files guard failed");
+            XposedBridge.log(t);
+        }
+    }
+
+    private static boolean hasBluetoothTransferHistory(Object controller) {
+        try {
+            Context context = controllerContext(controller);
+            if (context == null) return true;
+            Intent intent = new Intent(BT_TRANSFER_HISTORY);
+            return context.getPackageManager().resolveActivity(intent, 0) != null;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    private static Context controllerContext(Object controller) {
+        Class<?> c = controller.getClass();
+        while (c != null) {
+            try {
+                java.lang.reflect.Field f = c.getDeclaredField("mContext");
+                f.setAccessible(true);
+                Object value = f.get(controller);
+                if (value instanceof Context) return (Context) value;
+                return null;
+            } catch (NoSuchFieldException e) {
+                c = c.getSuperclass();
+            } catch (Throwable t) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private static boolean printMissing(Object controller) {
