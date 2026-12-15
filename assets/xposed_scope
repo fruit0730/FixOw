@@ -4,3 +4,4 @@ com.heytap.wearable.healthcenter
 com.android.settings
 system
 com.android.networkstack.inprocess
+com.android.storagemanager

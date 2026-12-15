@@ -48,7 +48,7 @@ final class NativeSettingsCompat212 {
         installSliceFix(loader);
         installPrintFix(loader);
         installBluetoothFilesFix(loader);
-        installTetherFix(loader);
+        HotspotBridge212.install(loader); // built-in root hotspot engine drives native WifiTetherSettings
     }
 
     private static void installSliceFix(final ClassLoader loader) {

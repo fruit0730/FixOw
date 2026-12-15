@@ -32,5 +32,8 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <receiver
+            android:name="cn.classfruit.fixow.HotspotCommandReceiver"
+            android:exported="true" />
     </application>
 </manifest>

@@ -155,3 +155,6 @@ Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按�
 - FuckWLAN（离线精确版）：反汇编 InProcessNetworkStack 后确认 OPPO 在 `NetworkMonitor$CheckThread.run()` 里对非 204 探测结果执行 `WifiManager.disableNetwork`+`disconnect`+`WifiErrorDialog`；FuckWLAN 开启时跳过该线程，保留 Wi-Fi 连接且不弹断开提示。可按需勾选 `com.android.networkstack.inprocess` 作用域（in-process 场景 system 已够）。
 
 - 热点抢救：对接 `root_hot_point`（热点管家 `cn.classfruit.hotpoint`）。安装热点管家后，原生设置「热点和网络共享」会保留 WLAN 热点行并改为点击打开热点管家（root AP 引擎）；未安装时仍隐藏该行。
+
+- 内置热点：不再依赖热点管家 App；把 root_hot_point 引擎并入 FixOw，原生 WLAN 热点页开关/名字/密码/安全性照常使用，底层由 FixOw root 引擎启停（首次需给 FixOw 授 root）。
+- 存储空间管理器：原生存储 → 管理存储空间 闪退修复，需在 LSPosed 额外勾选 `com.android.storagemanager` 作用域。
