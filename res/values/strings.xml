@@ -43,6 +43,7 @@
     <string name="sw_theme">FuckTheme：原生设置解锁日/夜主题（默认开）</string>
     <string name="sw_settings">FuckSettings：主设置页底部加入原生设置入口（默认开）</string>
     <string name="sw_temp">FuckTemp：高温时不关基带，弹窗改通知（默认开）</string>
+    <string name="sw_wlan">FuckWLAN：无网络时不断开 WLAN，不弹断开提示（默认开）</string>
     <string name="media_projection_dialog_text">%s will have access to all of the information that is visible on your screen or played from your device while recording or casting. This includes information such as passwords, payment details, photos, messages, and audio that you play.</string>
     <string name="media_projection_dialog_service_text">The service providing this function will have access to all of the information that is visible on your screen or played from your device while recording or casting. This includes information such as passwords, payment details, photos, messages, and audio that you play.</string>
     <string name="media_projection_dialog_service_title">Start recording or casting?</string>

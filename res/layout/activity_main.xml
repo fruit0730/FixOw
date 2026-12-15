@@ -141,6 +141,13 @@
             android:text="@string/sw_temp"
             android:textSize="15sp" />
 
+        <Switch
+            android:id="@+id/sw_wlan"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/sw_wlan"
+            android:textSize="15sp" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

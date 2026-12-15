@@ -81,6 +81,7 @@ public class Hook implements IXposedHookLoadPackage {
             MediaProjection212.install(lp.classLoader);
             NativeSettings212.install(lp.classLoader);
             FuckTemp212.install(lp.classLoader);
+            FuckWlan212.install(lp.classLoader);
             return;
         }
         if ("com.android.settings".equals(pkg)) {
@@ -89,6 +90,7 @@ public class Hook implements IXposedHookLoadPackage {
             NativeSettingsCompat212.install(lp.classLoader);
             NativeSettingsTheme212.install(lp.classLoader);
             FuckSettings212.install(lp.classLoader);
+            FuckWlan212.installSettings(lp.classLoader);
             return;
         }
         if (!SYSUI.equals(pkg) && !LAUNCHER.equals(pkg) && !HEALTH.equals(pkg)) return;

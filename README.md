@@ -143,3 +143,11 @@ MIT
 Linux 下设置好上文的 `ANDROID_JAR` 和 `BUILD_TOOLS` 后，用 JDK 17 或 21 运行 `python3 tests/run.py`。首次运行会从 Maven Central 和 Google Maven 下载约 350 MB 的测试依赖，校验 SHA-256 后缓存到 `~/.cache/fixow-tests`。测试不需要签名密钥，依赖不会打包进 APK。
 
 Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按钮、模拟 Hook 回调的线程和嵌套隔离、配置、缓存、异步结果、背景绘制、锁屏还原和电源菜单规则。发布前仍需在目标固件上验证 LSPosed 挂载、通知刷新、表盘截取和锁屏交互。
+
+
+## 2026-12-15 更新
+
+- MediaProjection 授权弹窗恢复 AOSP 正常字号/图标/间距（内容超出可滚动到按钮）。
+- 原生设置「热点和网络共享」隐藏不可用的 WLAN 热点行（vendor HAL 无法创建 SoftAP），保留 USB/蓝牙/以太共享。
+- FuckTemp 真机验证通过充电 49°C 模拟：弹窗被拦截、基带断电被拦截并发出系统通知（标题“手表温度较高”，指定正文）。
+- 新增 FuckWLAN 开关（离线实现，默认开，需系统框架+设置）：尝试阻止 NetworkStack 触发的无网络自动断开并抑制 no_internet 错误弹窗；尚待真机验证。
