@@ -32,10 +32,8 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.StyleSpan;
 import android.util.Log;
-import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.View;
-import android.widget.Button;
 import android.widget.TextView;
 
 /**
@@ -158,20 +156,9 @@ public class MediaProjectionPermissionActivity extends Activity
                 .setOnCancelListener(this)
                 .create();
         mDialog.show();
-        // Watch screen is only 186dp wide: keep the AOSP text and layout but shrink type so
-        // the title, scrollable message and both buttons fit on screen.
-        TextView message = mDialog.findViewById(android.R.id.message);
-        if (message != null) {
-            message.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        }
-        Button positive = mDialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        if (positive != null) {
-            positive.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        }
-        Button negative = mDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
-        if (negative != null) {
-            negative.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        }
+        // Keep AOSP's original title/text/button sizing. The AlertDialog message area is a
+        // scroll view, so on a small watch screen the normal-sized content can scroll instead
+        // of being shrunk to fit.
     }
 
     @Override

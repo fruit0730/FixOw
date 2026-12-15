@@ -35,6 +35,9 @@ final class NativeSettingsCompat212 {
     private static final String BT_TRANSFER_HISTORY =
             "com.android.bluetooth.action.TransferHistory";
     private static final String KEY_BT_RECEIVED_FILES = "bt_received_files";
+    private static final String WIFI_TETHER_CONTROLLER =
+            "com.android.settings.wifi.tether.WifiTetherPreferenceController";
+    private static final String KEY_WIFI_TETHER = "wifi_tether";
 
     private NativeSettingsCompat212() {}
 
@@ -43,6 +46,7 @@ final class NativeSettingsCompat212 {
         installSliceFix(loader);
         installPrintFix(loader);
         installBluetoothFilesFix(loader);
+        installTetherFix(loader);
     }
 
     private static void installSliceFix(final ClassLoader loader) {
@@ -153,26 +157,6 @@ final class NativeSettingsCompat212 {
                         }
                     });
             XposedHelpers.findAndHookMethod(BT_FILES_CONTROLLER, loader,
-                    "displayPreference", "androidx.preference.PreferenceScreen",
-                    new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) {
-                            if (hasBluetoothTransferHistory(param.thisObject)) return;
-                            try {
-                                Object screen = param.args[0];
-                                Object pref = XposedHelpers.callMethod(
-                                        screen, "findPreference", KEY_BT_RECEIVED_FILES);
-                                if (pref != null) {
-                                    XposedHelpers.callMethod(screen, "removePreference", pref);
-                                    XposedBridge.log("FixOw: A.142 hid Bluetooth received-files entry");
-                                }
-                            } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 Bluetooth files hide failed");
-                                XposedBridge.log(t);
-                            }
-                        }
-                    });
-            XposedHelpers.findAndHookMethod(BT_FILES_CONTROLLER, loader,
                     "handlePreferenceTreeClick", "androidx.preference.Preference",
                     new XC_MethodHook() {
                         @Override
@@ -198,6 +182,43 @@ final class NativeSettingsCompat212 {
             XposedBridge.log("FixOw: A.142 Bluetooth received-files guard installed");
         } catch (Throwable t) {
             XposedBridge.log("FixOw: A.142 Bluetooth received-files guard failed");
+            XposedBridge.log(t);
+        }
+    }
+
+    /**
+     * A.142's Wi-Fi vendor HAL cannot create a SoftAP interface:
+     *   WifiNative: Failed to create AP iface in vendor HAL
+     *   SoftApManager: setup failure when creating ap interface.
+     * Tapping the WLAN hotspot switch therefore starts tethering, fails immediately and returns
+     * to TetherSettings where the row shows "出错" (WifiTetherPreferenceController's error state).
+     * Bluetooth/USB/Ethernet tethering do not use SoftAP and stay available. We cannot fix the
+     * vendor HAL from Settings, so hide only the unsupported wifi_tether row on TetherSettings;
+     * the page and the other tethering controls remain untouched.
+     */
+    private static void installTetherFix(final ClassLoader loader) {
+        try {
+            XposedHelpers.findAndHookMethod(WIFI_TETHER_CONTROLLER, loader, "displayPreference",
+                    "androidx.preference.PreferenceScreen", new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                Object screen = param.args[0];
+                                Object pref = XposedHelpers.callMethod(
+                                        screen, "findPreference", KEY_WIFI_TETHER);
+                                if (pref != null) {
+                                    XposedHelpers.callMethod(screen, "removePreference", pref);
+                                    XposedBridge.log("FixOw: A.142 hid unsupported WLAN hotspot row");
+                                }
+                            } catch (Throwable t) {
+                                XposedBridge.log("FixOw: A.142 WLAN hotspot hide failed");
+                                XposedBridge.log(t);
+                            }
+                        }
+                    });
+            XposedBridge.log("FixOw: A.142 WLAN hotspot hide hook installed");
+        } catch (Throwable t) {
+            XposedBridge.log("FixOw: A.142 WLAN hotspot hide hook failed");
             XposedBridge.log(t);
         }
     }
