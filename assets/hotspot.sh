@@ -46,6 +46,25 @@ do_stop() {
     iptables -D FORWARD -o $IFACE -j ACCEPT 2>/dev/null
 }
 
+# Called after the AP has stopped (or failed to start): release the AP-mode driver and
+# let the vendor Wi-Fi HAL load bcmdhd in its normal boot STA mode again. Without this,
+# an op_mode=15 module left behind makes the vendor HAL fail to start until reboot.
+restore_wifi() {
+    was=0
+    [ -f "$DIR/wifi_was_on" ] && was=$(cat "$DIR/wifi_was_on")
+    rm -f "$DIR/wifi_was_on"
+    ip link set ap0 down 2>/dev/null
+    ip link set wlan0 down 2>/dev/null
+    rmmod bcmdhd 2>/dev/null
+    rm -f "$DIR/apiface"
+    sleep 1
+    if [ "$was" = "1" ]; then
+        cmd wifi set-wifi-enabled enabled >/dev/null 2>&1
+    else
+        cmd wifi set-wifi-enabled disabled >/dev/null 2>&1
+    fi
+}
+
 ensure_ap_iface() {
     if [ "$IFACE" != "wlan0" ] && ip link show "$IFACE" >/dev/null 2>&1; then
         return 0
@@ -76,11 +95,20 @@ ensure_ap_iface() {
 case "$1" in
 start)
     ssid="$2"; sec="$3"; pass="$4"; chan="${5:-6}"; hidden="${6:-0}"; maxsta="${7:-8}"
+    # Remember the user's Wi-Fi state only on a fresh start; config restarts must keep it.
+    if [ ! -f "$DIR/want" ]; then
+        if cmd wifi status 2>/dev/null | head -1 | grep -q '^Wifi is enabled'; then
+            echo 1 > "$DIR/wifi_was_on"
+        else
+            echo 0 > "$DIR/wifi_was_on"
+        fi
+    fi
     do_stop
     # single radio: keep STA down while we own the AP
     cmd wifi set-wifi-enabled disabled >/dev/null 2>&1
     sleep 1
     if ! ensure_ap_iface; then
+        restore_wifi
         echo '{"ok":false,"error":"cannot create AP interface"}'
         exit 1
     fi
@@ -118,6 +146,7 @@ start)
     done
     if ! cli ping | grep -q PONG; then
         do_stop
+        restore_wifi
         echo '{"ok":false,"error":"hostapd did not come up (see logcat -s hostapd)"}'
         exit 1
     fi
@@ -168,6 +197,7 @@ start)
     ;;
 stop)
     do_stop
+    restore_wifi
     echo '{"ok":true}'
     ;;
 kick)

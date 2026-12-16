@@ -160,3 +160,5 @@ Robolectric 使用 Android 11 模拟环境，覆盖设置页、通知测试按�
 - 存储空间管理器：原生存储 → 管理存储空间 闪退修复，需在 LSPosed 额外勾选 `com.android.storagemanager` 作用域。
 
 - 热点进阶修复：开启后修改 SSID/密码/安全性会自动用新配置重启内置引擎；TetherSettings 的 WLAN 热点摘要与 NetworkDashboard 的「热点和网络共享」摘要会随引擎状态同步（已开启热点/已连接/正在开启等）。
+
+- 热点后 Wi-Fi 恢复：关闭热点时卸载 AP 模式 bcmdhd 驱动并让 vendor HAL 重新加载默认 STA 驱动；热点前 Wi-Fi 开着会自动重新打开并连回，Wi-Fi 无需重启即可恢复。
