@@ -34,7 +34,7 @@ final class FuckSettings212 {
     }
 
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(ADAPTER, loader, "setmList", List.class,
                     new XC_MethodHook() {
@@ -70,16 +70,16 @@ final class FuckSettings212 {
                                 XposedHelpers.setObjectField(bean, "eventId", "native_settings");
                                 XposedHelpers.setIntField(bean, "iconId", pickIcon(context, list));
                                 list.add(bean);
-                                XposedBridge.log("FixOw: A.142 FuckSettings injected native settings entry");
+                                XposedBridge.log("FixOw: FuckSettings injected native settings entry");
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 FuckSettings inject failed");
+                                XposedBridge.log("FixOw: FuckSettings inject failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 FuckSettings hook installed");
+            XposedBridge.log("FixOw: FuckSettings hook installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 FuckSettings hook failed");
+            XposedBridge.log("FixOw: FuckSettings hook failed");
             XposedBridge.log(t);
         }
     }

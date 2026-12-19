@@ -102,11 +102,8 @@ public class Hook implements IXposedHookLoadPackage {
             return;
         }
         if (!SYSUI.equals(pkg) && !LAUNCHER.equals(pkg) && !HEALTH.equals(pkg)) return;
-        if (!P.a142) {
-            installHooks(lp);
-        }
-        // OWW211/212 的系统应用可以独立升级，每个进程核对自身 APK。
-        if (P.a142) hookAttach(lp);
+        // 每个进程核对自身 APK，防止 OTA 后误用混淆映射。
+        hookAttach(lp);
     }
 
     private void installHooks(XC_LoadPackage.LoadPackageParam lp) {
@@ -120,7 +117,7 @@ public class Hook implements IXposedHookLoadPackage {
             hookDetailCard(lp);
             hookVolumeBar(lp);
             hookKeyguardPin(lp);
-            if (P.a142) FuckTemp212.installSystemUI(lp.classLoader);
+            if (P.supportsNativeCompat()) FuckTemp212.installSystemUI(lp.classLoader);
         } else if (LAUNCHER.equals(lp.packageName)) {
             hookIcon(lp);
             hookSbnIcon(lp);
@@ -420,11 +417,11 @@ public class Hook implements IXposedHookLoadPackage {
                             done = true;
                             try {
                                 String version = c.getPackageManager().getPackageInfo(lp.packageName, 0).versionName;
-                                if (!WatchProfile.matchesA142(lp.packageName, version)) {
-                                    XposedBridge.log("FixOw: A.142 unsupported, skipped " + lp.packageName + " " + version);
+                                if (!P.matchesVersion(lp.packageName, version)) {
+                                    XposedBridge.log("FixOw: " + P.label() + " unsupported, skipped " + lp.packageName + " " + version);
                                     return;
                                 }
-                                XposedBridge.log("FixOw: A.142 " + lp.packageName + " " + version);
+                                XposedBridge.log("FixOw: " + P.label() + " " + lp.packageName + " " + version);
                                 installHooks(lp);
                             } catch (Throwable t) {
                                 XposedBridge.log(t);

@@ -33,7 +33,7 @@ final class NativeSettings212 {
     private NativeSettings212() {}
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         int installed = 0;
         try {
             XposedHelpers.findAndHookMethod(
@@ -92,7 +92,7 @@ final class NativeSettings212 {
         } catch (Throwable t) {
             XposedBridge.log(t);
         }
-        XposedBridge.log("FixOw: A.142 native wifi redirect installed (" + installed + "/3)");
+        XposedBridge.log("FixOw: native wifi redirect installed (" + installed + "/3)");
     }
 
     static void rewrite(Intent intent) {
@@ -102,23 +102,23 @@ final class NativeSettings212 {
                 && SETTINGS.equals(component.getPackageName())
                 && OLD_WIFI_ACTIVITY.equals(component.getClassName())) {
             intent.setComponent(new ComponentName(SETTINGS, NEW_WIFI_ACTIVITY));
-            XposedBridge.log("FixOw: A.142 redirected old WifiSettings activity to WifiSettings2");
+            XposedBridge.log("FixOw: redirected old WifiSettings activity to WifiSettings2");
             return;
         }
         if (ACTION_WIFI2.equals(intent.getAction())) {
             intent.setComponent(new ComponentName(SETTINGS, NEW_WIFI_ACTIVITY));
-            XposedBridge.log("FixOw: A.142 resolved WIFI_SETTINGS2 to WifiSettings2Activity");
+            XposedBridge.log("FixOw: resolved WIFI_SETTINGS2 to WifiSettings2Activity");
             return;
         }
         if (ACTION_BRIGHTNESS_DIALOG.equals(intent.getAction())) {
             intent.setComponent(new ComponentName(SETTINGS, BRIGHTNESS_ACTIVITY));
-            XposedBridge.log("FixOw: A.142 redirected brightness dialog to OPPO display page");
+            XposedBridge.log("FixOw: redirected brightness dialog to OPPO display page");
             return;
         }
         if (ACTION_NATIVE_SETTINGS.equals(intent.getAction())) {
             intent.setComponent(new ComponentName(SETTINGS, SUB_SETTINGS));
             intent.setAction(null);
-            XposedBridge.log("FixOw: A.142 opened native settings from FuckSettings entry");
+            XposedBridge.log("FixOw: opened native settings from FuckSettings entry");
             return;
         }
         if (component != null
@@ -126,7 +126,7 @@ final class NativeSettings212 {
                 && SUB_SETTINGS.equals(component.getClassName())
                 && OLD_WIFI_FRAGMENT.equals(intent.getStringExtra(EXTRA_SHOW_FRAGMENT))) {
             intent.putExtra(EXTRA_SHOW_FRAGMENT, NEW_WIFI_FRAGMENT);
-            XposedBridge.log("FixOw: A.142 redirected old WifiSettings fragment to WifiSettings2");
+            XposedBridge.log("FixOw: redirected old WifiSettings fragment to WifiSettings2");
         }
     }
 }

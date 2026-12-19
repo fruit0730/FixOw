@@ -13,3 +13,7 @@ FixOw.apk
 *.jks
 *.keystore
 ks.jks
+
+out/
+FixOw-preview.apk
+FixOw-unsigned.apk

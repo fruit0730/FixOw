@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="cn.classfruit.fixow"
-    android:versionCode="9"
-    android:versionName="2.7">
+    android:versionCode="10"
+    android:versionName="2.8">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
@@ -17,9 +17,9 @@
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription" android:value="HeySystemUI notification whitelist bypass + launcher icon fallback" />
         <meta-data android:name="xposedminversion" android:value="82" />
-        <meta-data android:name="xposedscope" android:value="com.heytap.wearable.systemui;com.heytap.wearable.launcher;com.heytap.wearable.healthcenter;com.android.settings;system" />
+        <meta-data android:name="xposedscope" android:value="com.heytap.wearable.systemui;com.heytap.wearable.launcher;com.heytap.wearable.healthcenter;com.android.settings;system;com.android.networkstack.inprocess;com.android.storagemanager" />
         <activity
-            android:name=".MainActivity"
+            android:name="cn.classfruit.fixow.MainActivity"
             android:exported="true"
             android:theme="@android:style/Theme.Material.NoActionBar">
             <intent-filter>
@@ -28,12 +28,22 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".MediaProjectionPermissionActivity"
+            android:name="cn.classfruit.fixow.MediaProjectionPermissionActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="cn.classfruit.fixow.action.MEDIA_PROJECTION_PERMISSION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
         <receiver
             android:name="cn.classfruit.fixow.HotspotCommandReceiver"
-            android:exported="true" />
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="cn.classfruit.fixow.action.HOTSPOT_CMD" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

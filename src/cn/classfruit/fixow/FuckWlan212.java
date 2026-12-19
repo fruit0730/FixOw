@@ -30,7 +30,7 @@ import de.robv.android.xposed.XposedHelpers;
  */
 final class FuckWlan212 {
     static final String KEY = "fixow_wlan";
-    private static final String TAG = "FixOw: A.142 FuckWlan";
+    private static final String TAG = "FixOw: FuckWlan";
     private static final String WIFI_SERVICE = "com.android.server.wifi.WifiServiceImpl";
     private static final String WIFI_ERROR_DIALOG =
             "com.android.settings.heytap.network.wifi.WifiErrorDialog";
@@ -46,7 +46,7 @@ final class FuckWlan212 {
     }
 
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         installNetworkStack(loader);
         try {
             Class<?> cls = XposedHelpers.findClass(WIFI_SERVICE, loader);
@@ -94,7 +94,7 @@ final class FuckWlan212 {
      * run() when FuckWLAN is on removes both the auto-disconnect and its error dialog.
      */
     static void installNetworkStack(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.server.connectivity.NetworkMonitor$CheckThread", loader, "run",
@@ -145,7 +145,7 @@ final class FuckWlan212 {
     }
 
     static void installSettings(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(WIFI_ERROR_DIALOG, loader, "onCreate", Bundle.class,
                     new XC_MethodHook() {

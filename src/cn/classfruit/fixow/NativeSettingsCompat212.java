@@ -44,7 +44,7 @@ final class NativeSettingsCompat212 {
     private NativeSettingsCompat212() {}
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         installSliceFix(loader);
         installPrintFix(loader);
         installBluetoothFilesFix(loader);
@@ -78,7 +78,7 @@ final class NativeSettingsCompat212 {
                                 int fallback = context.getResources().getIdentifier(
                                         "slice_preference_layout", "layout",
                                         context.getPackageName());
-                                if (fallback == 0) fallback = 0x7f0d0254;
+                                if (fallback == 0) return; // A.142 and A.291 have different resource IDs.
                                 View view = LayoutInflater.from(context).inflate(
                                         fallback, null, false);
                                 Class<?> lp = XposedHelpers.findClass(
@@ -87,16 +87,16 @@ final class NativeSettingsCompat212 {
                                 setView.setAccessible(true);
                                 setView.invoke(param.thisObject, view);
                                 param.setResult(null);
-                                XposedBridge.log("FixOw: A.142 supplied missing slice layout");
+                                XposedBridge.log("FixOw: supplied missing slice layout");
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 slice layout fallback failed");
+                                XposedBridge.log("FixOw: slice layout fallback failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 slice preference fallback installed");
+            XposedBridge.log("FixOw: slice preference fallback installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 slice preference fallback hook failed");
+            XposedBridge.log("FixOw: slice preference fallback hook failed");
             XposedBridge.log(t);
         }
     }
@@ -129,9 +129,9 @@ final class NativeSettingsCompat212 {
             XposedHelpers.findAndHookMethod(PRINT_CONTROLLER, loader, "getSummary", guard);
             XposedHelpers.findAndHookMethod(PRINT_CONTROLLER, loader,
                     "onPrintJobStateChanged", "android.print.PrintJobId", guard);
-            XposedBridge.log("FixOw: A.142 print controller guard installed");
+            XposedBridge.log("FixOw: print controller guard installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 print controller guard failed");
+            XposedBridge.log("FixOw: print controller guard failed");
             XposedBridge.log(t);
         }
     }
@@ -174,16 +174,16 @@ final class NativeSettingsCompat212 {
                                             Toast.LENGTH_SHORT).show();
                                 }
                                 param.setResult(true);
-                                XposedBridge.log("FixOw: A.142 blocked unavailable Bluetooth received-files page");
+                                XposedBridge.log("FixOw: blocked unavailable Bluetooth received-files page");
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 Bluetooth files click guard failed");
+                                XposedBridge.log("FixOw: Bluetooth files click guard failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 Bluetooth received-files guard installed");
+            XposedBridge.log("FixOw: Bluetooth received-files guard installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 Bluetooth received-files guard failed");
+            XposedBridge.log("FixOw: Bluetooth received-files guard failed");
             XposedBridge.log(t);
         }
     }
@@ -233,13 +233,13 @@ final class NativeSettingsCompat212 {
                                             ? "由热点管家（root）管理"
                                             : "Managed by Hotspot Manager (root)";
                                     XposedHelpers.callMethod(pref, "setSummary", summary);
-                                    XposedBridge.log("FixOw: A.142 kept WLAN hotspot row -> root hotspot manager");
+                                    XposedBridge.log("FixOw: kept WLAN hotspot row -> root hotspot manager");
                                 } else {
                                     XposedHelpers.callMethod(screen, "removePreference", pref);
-                                    XposedBridge.log("FixOw: A.142 hid unsupported WLAN hotspot row");
+                                    XposedBridge.log("FixOw: hid unsupported WLAN hotspot row");
                                 }
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 WLAN hotspot setup failed");
+                                XposedBridge.log("FixOw: WLAN hotspot setup failed");
                                 XposedBridge.log(t);
                             }
                         }
@@ -270,16 +270,16 @@ final class NativeSettingsCompat212 {
                                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 context.startActivity(intent);
                                 param.setResult(Boolean.TRUE);
-                                XposedBridge.log("FixOw: A.142 opened root hotspot manager from TetherSettings");
+                                XposedBridge.log("FixOw: opened root hotspot manager from TetherSettings");
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 opening root hotspot manager failed");
+                                XposedBridge.log("FixOw: opening root hotspot manager failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 WLAN hotspot bridge installed");
+            XposedBridge.log("FixOw: WLAN hotspot bridge installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 WLAN hotspot bridge failed");
+            XposedBridge.log("FixOw: WLAN hotspot bridge failed");
             XposedBridge.log(t);
         }
     }

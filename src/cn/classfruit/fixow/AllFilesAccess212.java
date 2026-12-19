@@ -28,7 +28,7 @@ final class AllFilesAccess212 {
     private AllFilesAccess212() {}
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.server.wm.ActivityStackSupervisor", loader,
@@ -45,9 +45,9 @@ final class AllFilesAccess212 {
                             if (allows(param.args)) param.setResult(true);
                         }
                     });
-            XposedBridge.log("FixOw: A.142 all-files settings hook installed");
+            XposedBridge.log("FixOw: all-files settings hook installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 all-files settings hook failed");
+            XposedBridge.log("FixOw: all-files settings hook failed");
             XposedBridge.log(t);
         }
     }

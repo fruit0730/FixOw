@@ -39,7 +39,7 @@ final class WirelessDebugging212 {
     private int updatingSwitch;
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !Build.DISPLAY.matches("OWW21[12]_11_A\\.142(?:_.*)?")) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             WirelessDebugging212 confirmation = new WirelessDebugging212();
             String development = "com.android.settings.development.";
@@ -63,7 +63,7 @@ final class WirelessDebugging212 {
                     "onPreferenceChange", preference, Object.class, confirmation.onToggleHook(1, true));
             XposedHelpers.findAndHookMethod(development + "qstile.DevelopmentTiles$WirelessDebugging", loader,
                     "writeAdbWifiSetting", boolean.class, confirmation.onToggleHook(0, false));
-            XposedBridge.log("FixOw: A.142 wireless debugging confirmation hooked");
+            XposedBridge.log("FixOw: wireless debugging confirmation hooked");
         } catch (Throwable t) {
             XposedBridge.log(t);
         }

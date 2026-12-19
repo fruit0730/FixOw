@@ -29,9 +29,9 @@ final class AppListPermission212 {
     private AppListPermission212() {}
 
     static void install(ClassLoader loader) {
-        XposedBridge.log("FixOw: A.142 app-list hook dispatch sdk=" + Build.VERSION.SDK_INT
+        XposedBridge.log("FixOw: app-list hook dispatch sdk=" + Build.VERSION.SDK_INT
                 + " model=" + Build.MODEL + " a142=" + WatchProfile.CURRENT.a142);
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XC_MethodHook gate = new XC_MethodHook() {
                 @Override
@@ -46,9 +46,9 @@ final class AppListPermission212 {
                     String.class, int.class, gate);
             XposedHelpers.findAndHookMethod(SERVICE, loader, "checkPermission",
                     String.class, String.class, int.class, gate);
-            XposedBridge.log("FixOw: A.142 app-list permission hook installed");
+            XposedBridge.log("FixOw: app-list permission hook installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 app-list permission hook failed");
+            XposedBridge.log("FixOw: app-list permission hook failed");
             XposedBridge.log(t);
         }
     }

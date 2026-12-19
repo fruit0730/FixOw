@@ -28,7 +28,7 @@ import de.robv.android.xposed.XposedHelpers;
  * SwitchBar because the framework SoftAP callbacks never fire for the root engine.
  */
 final class HotspotBridge212 {
-    private static final String TAG = "FixOw: A.142 HotspotBridge";
+    private static final String TAG = "FixOw: HotspotBridge";
     private static final String CONTROLLER = "com.android.settings.wifi.tether.WifiTetherSwitchBarController";
     private static final String PREF_CONTROLLER = "com.android.settings.wifi.tether.WifiTetherPreferenceController";
     private static final String KEY_WIFI_TETHER = "wifi_tether";
@@ -48,7 +48,7 @@ final class HotspotBridge212 {
     private HotspotBridge212() {}
 
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         boolean originalTetherFixRemoved = true;
         try {
             XposedHelpers.findAndHookMethod(PREF_CONTROLLER, loader, "displayPreference",

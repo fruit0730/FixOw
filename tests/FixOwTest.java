@@ -49,6 +49,7 @@ public class FixOwTest {
 
     @Before public void setup() throws Exception {
         ShadowBuild.setModel(System.getProperty("fixow.test.model", "OWW221"));
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "DISPLAY", "OWW221".equals(android.os.Build.MODEL) ? "OWW221_11_A.291" : android.os.Build.MODEL + "_11_A.142");
         resolver = RuntimeEnvironment.getApplication().getContentResolver();
         ((Map<?, ?>) field(Hook.class, "CFG").get(null)).clear();
         field(Hook.class, "sBackdrop").set(null, null);
@@ -116,6 +117,25 @@ public class FixOwTest {
         assertFalse(WatchProfile.matchesA142(WatchProfile.LAUNCHER, null));
     }
 
+    @Test public void a291BuildAndVersionsAreIsolated() {
+        assertTrue(WatchProfile.isA291Build("OWW221_11_A.291"));
+        assertTrue(WatchProfile.isA291Build("OWW221_11_A.291_20260914"));
+        assertFalse(WatchProfile.isA291Build("OWW221_11_Ax291"));
+        assertFalse(WatchProfile.isA291Build("OWW221_11_A.292"));
+        assertFalse(WatchProfile.isA291Build("OWW211_11_A.291"));
+        assertFalse(WatchProfile.isA291Build(null));
+        WatchProfile a291 = new WatchProfile(false, true);
+        assertTrue(a291.supportsNativeCompat());
+        assertTrue(a291.matchesVersion(WatchProfile.SYSUI, "3.0.0_5b0396d_260914"));
+        assertTrue(a291.matchesVersion(WatchProfile.LAUNCHER, "2.0.2_7141fbb_260930"));
+        assertTrue(a291.matchesVersion(WatchProfile.HEALTH, "4.0.3_35707a9_240617"));
+        assertFalse(a291.matchesVersion(WatchProfile.SYSUI, WatchProfile.expectedVersion(WatchProfile.SYSUI)));
+        assertFalse(a291.matchesVersion(WatchProfile.SYSUI, null));
+        assertFalse(a291.matchesVersion("unknown", ""));
+        assertFalse(new WatchProfile(false).supportsNativeCompat());
+        assertTrue(new WatchProfile(true).supportsNativeCompat());
+    }
+
     @Test public void notificationSwitchesAndTestButtons() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         int[] ids = {R.id.sw_ntf_canpost, R.id.sw_ntf_nomode, R.id.sw_ntf_nomute, R.id.sw_ntf_offwrist};
@@ -180,7 +200,7 @@ public class FixOwTest {
         assertEquals(is212, XposedHelpers.hooks.containsKey("c.f.b.e.a.e.b.b"));
         assertEquals(!is212, XposedHelpers.hooks.containsKey("y2.b.c"));
         XC_MethodHook allow = XposedHelpers.hooks.get(is212 ? "c.f.b.e.f.o.b.a" : "w4.y.b");
-        Method before = XC_MethodHook.class.getDeclaredMethod("beforeHookedMethod", MethodHookParam.class);
+        Method before = XC_MethodHook.class.getDeclaredMethod(is212 ? "afterHookedMethod" : "beforeHookedMethod", MethodHookParam.class);
         before.setAccessible(true);
         set("fixow_bypass", 0);
         java.util.Set<String> original = new android.util.ArraySet<>();
@@ -189,6 +209,8 @@ public class FixOwTest {
         assertTrue(list.contains("old"));
         set("fixow_ntf_canpost", 1);
         MethodHookParam p = new MethodHookParam();
+        p.args = new Object[]{statusNotification(1)};
+        if (is212) p.setResult(false);
         before.invoke(allow, p);
         assertEquals(is212 ? Boolean.TRUE : null, p.getResult());
         assertFalse(list.contains("old"));
@@ -201,8 +223,10 @@ public class FixOwTest {
         assertTrue(list.contains("app2"));
         assertFalse(list.contains("old"));
         p = new MethodHookParam();
+        p.args = new Object[]{statusNotification(1)};
+        if (is212) p.setResult(false);
         before.invoke(allow, p);
-        assertNull(p.getResult());
+        assertEquals(is212 ? Boolean.FALSE : null, p.getResult());
     }
 
     private static NotificationRules212.Scope enter(String method) {

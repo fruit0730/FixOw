@@ -31,6 +31,8 @@ public class HotspotCommandReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(final Context context, final Intent intent) {
+        if (intent == null || !ACTION.equals(intent.getAction())
+                || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         final PendingResult pending = goAsync();
         final Context app = context.getApplicationContext();
         new Thread(new Runnable() {
@@ -43,7 +45,7 @@ public class HotspotCommandReceiver extends BroadcastReceiver {
     }
 
     private static void handle(Context ctx, Intent intent) {
-        if (!WatchProfile.CURRENT.a142) return;
+        if (!WatchProfile.CURRENT.supportsNativeCompat()) return;
         String cmd = intent == null ? null : intent.getStringExtra("cmd");
         if (cmd == null) return;
         if ("status".equals(cmd)) {

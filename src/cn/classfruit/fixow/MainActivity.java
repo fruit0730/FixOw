@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         Switch swWlan = findViewById(R.id.sw_wlan);
         swWlan.setChecked(FuckWlan212.enabled(this));
         swWlan.setOnCheckedChangeListener((b, v) -> write(FuckWlan212.KEY, v));
-        if (!WatchProfile.CURRENT.a142) {
+        if (!WatchProfile.CURRENT.supportsNativeCompat()) {
             swPms.setVisibility(android.view.View.GONE);
             swTheme.setVisibility(android.view.View.GONE);
             swSettings.setVisibility(android.view.View.GONE);
@@ -177,15 +177,18 @@ public class MainActivity extends Activity {
         }
 
         TextView status = findViewById(R.id.tv_status);
-        String profile = WatchProfile.CURRENT.a142
-                ? "OWW211 / OWW212 · A.142\n"
+        String profile = WatchProfile.CURRENT.supportsNativeCompat()
+                ? WatchProfile.CURRENT.label() + "\n"
                 + versionStatus("HeySystemUI", WatchProfile.SYSUI)
                 + versionStatus("Launcher", WatchProfile.LAUNCHER)
                 + versionStatus("健康中心", WatchProfile.HEALTH)
                 + "无线调试弹窗与 FuckTheme/FuckSettings 需勾选「设置」；FuckPMS 需勾选「系统框架」并整机重启；FuckSettings 的入口点击还需「系统框架」；FuckTemp 需「系统框架」+ HeySystemUI；FuckWLAN 需「系统框架」+「设置」。\n"
-                + "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n"
-                + "长按「发送测试通知」可延时 10 秒，方便摘表。两次测试请间隔 4 秒。\n"
-                : "";
+                + (WatchProfile.CURRENT.a142 ? "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n" : "OWW221 保留原通知模式、静音和摘腕规则映射。\n")
+                + "两次通知测试请间隔 4 秒。\n"
+                : WatchProfile.CURRENT.label() + "\n"
+                + versionStatus("HeySystemUI", WatchProfile.SYSUI)
+                + versionStatus("Launcher", WatchProfile.LAUNCHER)
+                + versionStatus("健康中心", WatchProfile.HEALTH);
         status.setText(profile + "请在 LSPosed 勾选三个作用域。HeySystemUI 对应通知规则、详情、音量和锁屏，Launcher 对应面板和磁贴，健康中心对应健康页面。\n"
                 + "SystemUI 行为默认关闭。玻璃 UI 除锁屏背景模糊外默认开启。\n"
                 + "首次勾选作用域或覆盖安装后重启手表。调整玻璃设置后重新打开对应界面即可查看。\n"
@@ -195,7 +198,7 @@ public class MainActivity extends Activity {
     private String versionStatus(String label, String pkg) {
         try {
             String version = getPackageManager().getPackageInfo(pkg, 0).versionName;
-            return label + " " + version + (WatchProfile.matchesA142(pkg, version)
+            return label + " " + version + (WatchProfile.CURRENT.matchesVersion(pkg, version)
                     ? " · 版本匹配\n" : " · 版本不同，Hook 已跳过\n");
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             return label + " · 找不到系统应用\n";

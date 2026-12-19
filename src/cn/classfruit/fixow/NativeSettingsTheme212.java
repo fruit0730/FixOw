@@ -44,7 +44,7 @@ final class NativeSettingsTheme212 {
     }
 
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             // Re-apply the framework day/night overlay after any setTheme(), including the
             // Theme_SubSettings call SettingsActivity makes after super.onCreate().
@@ -61,7 +61,7 @@ final class NativeSettingsTheme212 {
                         }
                     });
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 FuckTheme setTheme hook failed");
+            XposedBridge.log("FixOw: FuckTheme setTheme hook failed");
             XposedBridge.log(t);
         }
         try {
@@ -84,25 +84,25 @@ final class NativeSettingsTheme212 {
                                             "Theme.Settings", "style", pkg);
                                     sThemeSubSettings = res.getIdentifier(
                                             "Theme.SubSettings", "style", pkg);
-                                    if (sThemeSettings == 0) sThemeSettings = 0x7f130306;
-                                    if (sThemeSubSettings == 0) sThemeSubSettings = 0x7f13030c;
+                                    if (sThemeSettings == 0) return;
+                                    if (sThemeSubSettings == 0) return;
                                 }
                                 int theme = "com.android.settings.SubSettings".equals(cls)
                                         ? sThemeSubSettings : sThemeSettings;
                                 activity.setTheme(theme);
                                 if (!sLogged) {
                                     sLogged = true;
-                                    XposedBridge.log("FixOw: A.142 FuckTheme active");
+                                    XposedBridge.log("FixOw: FuckTheme active");
                                 }
                             } catch (Throwable t) {
-                                XposedBridge.log("FixOw: A.142 FuckTheme apply failed");
+                                XposedBridge.log("FixOw: FuckTheme apply failed");
                                 XposedBridge.log(t);
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 FuckTheme hook installed");
+            XposedBridge.log("FixOw: FuckTheme hook installed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 FuckTheme hook failed");
+            XposedBridge.log("FixOw: FuckTheme hook failed");
             XposedBridge.log(t);
         }
     }
@@ -130,7 +130,7 @@ final class NativeSettingsTheme212 {
                 activity.getTheme().applyStyle(sLightStatusBarTheme, true);
             }
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 FuckTheme overlay failed");
+            XposedBridge.log("FixOw: FuckTheme overlay failed");
             XposedBridge.log(t);
         }
     }

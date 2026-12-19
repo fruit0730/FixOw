@@ -16,13 +16,13 @@ import de.robv.android.xposed.XposedHelpers;
  * onCreate so getActionBar().setDisplayHomeAsUpEnabled(true) succeeds.
  */
 final class FuckStorageManager212 {
-    private static final String TAG = "FixOw: A.142 StorageManager";
+    private static final String TAG = "FixOw: StorageManager";
     private static final String ACTIVITY = "com.android.storagemanager.deletionhelper.DeletionHelperActivity";
 
     private FuckStorageManager212() {}
 
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(ACTIVITY, loader, "onCreate", Bundle.class,
                     new XC_MethodHook() {

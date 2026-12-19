@@ -1,6 +1,7 @@
 """Run the Android 11 regression suite without a device or a signing key."""
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,7 +11,12 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.getenv("FIXOW_TEST_CACHE", Path.home() / ".cache/fixow-tests"))
 ANDROID = Path(os.environ["ANDROID_JAR"]).resolve()
-AAPT = Path(os.environ["BUILD_TOOLS"]).resolve() / "aapt2"
+AAPT = Path(os.environ["BUILD_TOOLS"]).resolve() / ("aapt2.exe" if os.name == "nt" else "aapt2")
+
+
+for script in (ROOT / "assets").glob("*.sh"):
+    if b"\r" in script.read_bytes():
+        raise ValueError("Android shell assets require LF line endings: " + str(script))
 
 
 def dependencies(lib):
@@ -31,7 +37,7 @@ def dependencies(lib):
             with ZipFile(path) as aar:
                 (lib / (path.stem + ".jar")).write_bytes(aar.read("classes.jar"))
         else:
-            (lib / path.name).symlink_to(path.resolve())
+            shutil.copyfile(path, lib / path.name)
 
 
 def run(*args):
@@ -47,19 +53,19 @@ with tempfile.TemporaryDirectory() as tmp:
     run(AAPT, "compile", "--dir", "res", "-o", work / "res.zip")
     run(AAPT, "link", "-o", work / "base.apk", "--manifest", "AndroidManifest.xml",
         "-I", ANDROID, "--java", work, "-A", "assets", work / "res.zip")
-    run("javac", "--release", "11", "-classpath", ANDROID, "-sourcepath", "stubs",
+    run("javac", "-encoding", "UTF-8", "--release", "11", "-classpath", ANDROID, "-sourcepath", "stubs",
         "-d", classes, *sorted(ROOT.glob("src/cn/classfruit/fixow/*.java")),
         work / "cn/classfruit/fixow/R.java")
     cp = os.pathsep.join((str(classes), str(lib / "*")))
-    run("javac", "--release", "11", "-cp", str(ANDROID) + os.pathsep + cp,
+    run("javac", "-encoding", "UTF-8", "--release", "11", "-cp", str(ANDROID) + os.pathsep + cp,
         "-d", classes, "tests/FixOwTest.java", "tests/AppListPermissionTest.java")
     # Give Robolectric the same compiled layout, strings and drawable IDs as the app.
     props = classes / "com/android/tools/test_config.properties"
     props.parent.mkdir(parents=True, exist_ok=True)
-    props.write_text(f"android_merged_manifest={ROOT}/AndroidManifest.xml\n"
-                     f"android_merged_resources={ROOT}/res\n"
-                     f"android_merged_assets={ROOT}/assets\n"
-                     f"android_resource_apk={work}/base.apk\n"
+    props.write_text(f"android_merged_manifest={ROOT.as_posix()}/AndroidManifest.xml\n"
+                     f"android_merged_resources={ROOT.as_posix()}/res\n"
+                     f"android_merged_assets={ROOT.as_posix()}/assets\n"
+                     f"android_resource_apk={work.as_posix()}/base.apk\n"
                      "android_custom_package=cn.classfruit.fixow\n")
     for model in ("OWW221", "OWW211", "OWW212"):
         print("Android 11 / " + model, flush=True)

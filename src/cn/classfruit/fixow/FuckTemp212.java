@@ -31,7 +31,7 @@ import de.robv.android.xposed.XposedHelpers;
  */
 final class FuckTemp212 {
     static final String KEY = "fixow_temp";
-    private static final String TAG = "FixOw: A.142 FuckTemp";
+    private static final String TAG = "FixOw: FuckTemp";
     private static final String CHANNEL_ID = "fixow_temp";
     private static final int NOTIFY_ID = 0x4654454D; // "FTEM"
     private static final String CONTENT_ZH =
@@ -54,7 +54,7 @@ final class FuckTemp212 {
 
     /** system_server hook: keep the baseband on and post the replacement notification. */
     static void install(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(CONTROLLER, loader, "turnOffModem",
                     new XC_MethodHook() {
@@ -92,10 +92,11 @@ final class FuckTemp212 {
 
     /** HeySystemUI hook: suppress the high-temp popup that the notification replaces. */
     static void installSystemUI(final ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
-            Class<?> params = XposedHelpers.findClass(WARN_PARAMS, loader);
-            XposedHelpers.findAndHookMethod(WARN_VIEW, loader, "i", params,
+            Class<?> params = XposedHelpers.findClass(WatchProfile.CURRENT.a142 ? WARN_PARAMS : "u1.w$c", loader);
+            XposedHelpers.findAndHookMethod(WatchProfile.CURRENT.a142 ? WARN_VIEW : "u1.w", loader,
+                    WatchProfile.CURRENT.a142 ? "i" : "H", params,
                     new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) {

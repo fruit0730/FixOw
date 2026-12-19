@@ -33,7 +33,7 @@ final class MediaProjection212 {
     private MediaProjection212() {}
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         int installed = 0;
         try {
             XposedHelpers.findAndHookMethod(
@@ -114,16 +114,23 @@ final class MediaProjection212 {
         } catch (Throwable t) {
             XposedBridge.log(t);
         }
-        XposedBridge.log("FixOw: A.142 media projection hook installed (" + installed + "/4)");
+        XposedBridge.log("FixOw: media projection hook installed (" + installed + "/4)");
         startResolver();
     }
 
     private static void rewrite(Intent intent) {
         if (intent == null || !isMissingComponent(intent.getComponent())) return;
         ComponentName target = sTarget;
+        if (target == null) {
+            long identity = android.os.Binder.clearCallingIdentity();
+            try { resolveTarget(systemContext()); }
+            finally { android.os.Binder.restoreCallingIdentity(identity); }
+            target = sTarget;
+        }
         if (target == null) return;
         intent.setComponent(target);
-        XposedBridge.log("FixOw: A.142 redirected media projection consent to "
+        intent.setAction("cn.classfruit.fixow.action.MEDIA_PROJECTION_PERMISSION");
+        XposedBridge.log("FixOw: redirected media projection consent to "
                 + target.flattenToShortString());
     }
 
@@ -146,37 +153,7 @@ final class MediaProjection212 {
             for (int i = 0; i < 180; i++) {
                 try {
                     Context context = systemContext();
-                    if (context != null) {
-                        PackageManager pm = context.getPackageManager();
-                        ComponentName target = null;
-                        for (String pkg : FIXOW_PACKAGES) {
-                            try {
-                                pm.getActivityInfo(new ComponentName(pkg, TARGET_ACTIVITY), 0);
-                                target = new ComponentName(pkg, TARGET_ACTIVITY);
-                                break;
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                        int[] uids = new int[FIXOW_PACKAGES.length];
-                        int count = 0;
-                        for (String pkg : FIXOW_PACKAGES) {
-                            try {
-                                uids[count++] = pm.getPackageUid(pkg, 0);
-                            } catch (Throwable ignored) {
-                            }
-                        }
-                        if (count > 0) {
-                            sFixowUids = java.util.Arrays.copyOf(uids, count);
-                        }
-                        if (target != null) {
-                            if (sTarget == null) {
-                                XposedBridge.log("FixOw: A.142 media projection target "
-                                        + target.flattenToShortString());
-                            }
-                            sTarget = target;
-                            if (count > 0) break;
-                        }
-                    }
+                    if (resolveTarget(context)) break;
                 } catch (Throwable ignored) {
                 }
                 try {
@@ -188,6 +165,35 @@ final class MediaProjection212 {
         }, "FixOwMediaProjection");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    // Query metadata for both direct-boot modes. The consent activity itself still
+    // follows Android's normal user-unlock and explicit-consent requirements.
+    static boolean resolveTarget(Context context) {
+        if (context == null) return false;
+        PackageManager pm = context.getPackageManager();
+        int flags = PackageManager.MATCH_DIRECT_BOOT_AWARE
+                | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
+        ComponentName target = null;
+        int[] uids = new int[FIXOW_PACKAGES.length];
+        int count = 0;
+        for (String pkg : FIXOW_PACKAGES) {
+            try {
+                ComponentName candidate = new ComponentName(pkg, TARGET_ACTIVITY);
+                pm.getActivityInfo(candidate, flags);
+                if (target == null) target = candidate;
+                int uid = pm.getPackageUid(pkg, flags);
+                uids[count++] = uid;
+            } catch (PackageManager.NameNotFoundException ignored) {
+            }
+        }
+        if (target == null || count == 0) return false;
+        sFixowUids = java.util.Arrays.copyOf(uids, count);
+        if (!target.equals(sTarget)) {
+            XposedBridge.log("FixOw: media projection target " + target.flattenToShortString());
+        }
+        sTarget = target;
+        return true;
     }
 
     private static Context systemContext() {

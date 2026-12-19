@@ -7,13 +7,34 @@ final class WatchProfile {
     static final String SYSUI = "com.heytap.wearable.systemui";
     static final String LAUNCHER = "com.heytap.wearable.launcher";
     static final String HEALTH = "com.heytap.wearable.healthcenter";
-    static final WatchProfile CURRENT = new WatchProfile(isA142Family(Build.MODEL, Build.DEVICE, Build.DISPLAY));
+    static final WatchProfile CURRENT = new WatchProfile(isA142Family(Build.MODEL, Build.DEVICE, Build.DISPLAY), isA291Build(Build.DISPLAY));
 
     static boolean isA142Family(String model, String device, String display) {
         return isA142Model(model) || isA142Model(device)
                 || (display != null && (display.regionMatches(true, 0, "OWW211_", 0, 7)
                     || display.regionMatches(true, 0, "OWW212_", 0, 7)));
     }
+
+    static boolean isA291Build(String display) {
+        return display != null && display.matches("(?i)OWW221_11_A\\.291(?:_.*)?");
+    }
+
+    boolean supportsNativeCompat() { return a142 || a291; }
+
+    String versionFor(String pkg) {
+        if (a142) return expectedVersion(pkg);
+        if (SYSUI.equals(pkg)) return "3.0.0_5b0396d_260914";
+        if (LAUNCHER.equals(pkg)) return "2.0.2_7141fbb_260930";
+        if (HEALTH.equals(pkg)) return "4.0.3_35707a9_240617";
+        return null;
+    }
+
+    boolean matchesVersion(String pkg, String version) {
+        String expected = versionFor(pkg);
+        return expected != null && expected.equals(version);
+    }
+
+    String label() { return a142 ? "OWW211 / OWW212 A.142" : a291 ? "OWW221 A.291" : "OWW221 UI"; }
 
     private static boolean isA142Model(String value) {
         return "OWW211".equalsIgnoreCase(value) || "OWW212".equalsIgnoreCase(value);
@@ -31,14 +52,17 @@ final class WatchProfile {
         return null;
     }
 
-    final boolean a142;
+    final boolean a142, a291;
     final int watchFace, statusPanel, statusTile, notificationPanel, wrapper, card, delete;
     final int shutdown, reboot, wristband, sos, detailBackground;
     final int[] clearIds, healthButtons, detailButtons;
     final String selectedColor, normalColor, icon, enabled, progress, brightnessIcon;
 
-    WatchProfile(boolean a142) {
+    WatchProfile(boolean a142) { this(a142, false); }
+
+    WatchProfile(boolean a142, boolean a291) {
         this.a142 = a142;
+        this.a291 = a291;
         // HeyLauncher: watch_face_layout, status_panel_view, notification_panel_view,
         // slideLayout, cl_item, btn_notification_delete
         watchFace = a142 ? 0x7f090260 : 0x7f0a02b7;

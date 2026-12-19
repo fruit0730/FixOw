@@ -21,7 +21,7 @@ final class AllFilesSettings212 {
     private AllFilesSettings212() {}
 
     static void install(ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.a142) return;
+        if (Build.VERSION.SDK_INT != 30 || !WatchProfile.CURRENT.supportsNativeCompat()) return;
         try {
             XposedHelpers.findAndHookMethod(
                     "com.android.settings.widget.FilterTouchesSwitchPreference", loader,
@@ -42,9 +42,9 @@ final class AllFilesSettings212 {
                             }
                         }
                     });
-            XposedBridge.log("FixOw: A.142 all-files switch touch filter relaxed");
+            XposedBridge.log("FixOw: all-files switch touch filter relaxed");
         } catch (Throwable t) {
-            XposedBridge.log("FixOw: A.142 all-files switch touch filter hook failed");
+            XposedBridge.log("FixOw: all-files switch touch filter hook failed");
             XposedBridge.log(t);
         }
     }

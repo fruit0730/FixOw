@@ -17,17 +17,8 @@ mkdir -p gen classes dexout
 "$BUILD_TOOLS/aapt2" link -o base.apk --manifest AndroidManifest.xml \
   -I "$ANDROID_JAR" --java gen -A assets res.zip
 
-javac --release 11 -classpath "$ANDROID_JAR" -sourcepath stubs -d classes \
-  src/cn/classfruit/fixow/NotificationRules212.java src/cn/classfruit/fixow/WatchProfile.java src/cn/classfruit/fixow/Hook.java \
-  src/cn/classfruit/fixow/MainActivity.java src/cn/classfruit/fixow/WirelessDebugging212.java \
-  src/cn/classfruit/fixow/AppListPermission212.java src/cn/classfruit/fixow/AllFilesAccess212.java \
-  src/cn/classfruit/fixow/MediaProjection212.java src/cn/classfruit/fixow/MediaProjectionPermissionActivity.java \
-  src/cn/classfruit/fixow/AllFilesSettings212.java \
-  src/cn/classfruit/fixow/NativeSettings212.java src/cn/classfruit/fixow/NativeSettingsCompat212.java \
-  src/cn/classfruit/fixow/NativeSettingsTheme212.java src/cn/classfruit/fixow/FuckSettings212.java \
-  src/cn/classfruit/fixow/FuckTemp212.java src/cn/classfruit/fixow/FuckWlan212.java \
-  src/cn/classfruit/fixow/HotspotBridge212.java src/cn/classfruit/fixow/HotspotCommandReceiver.java src/cn/classfruit/fixow/FuckStorageManager212.java \
-  gen/cn/classfruit/fixow/R.java
+javac -encoding UTF-8 --release 11 -classpath "$ANDROID_JAR" -sourcepath stubs -d classes \
+  src/cn/classfruit/fixow/*.java gen/cn/classfruit/fixow/R.java
 
 "$BUILD_TOOLS/d8" --release --min-api 24 --classpath classes --lib "$ANDROID_JAR" --output dexout \
   classes/cn/classfruit/fixow/*.class

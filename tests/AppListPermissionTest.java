@@ -35,6 +35,7 @@ public class AppListPermissionTest {
     @Before
     public void setup() throws Exception {
         ShadowBuild.setModel(System.getProperty("fixow.test.model", "OWW221"));
+        org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "DISPLAY", "OWW221".equals(android.os.Build.MODEL) ? "OWW221_11_A.291" : android.os.Build.MODEL + "_11_A.142");
         resolver = RuntimeEnvironment.getApplication().getContentResolver();
         XposedHelpers.hooks.clear();
         Field context = AppListPermission212.class.getDeclaredField("sContext");
@@ -59,7 +60,7 @@ public class AppListPermissionTest {
     public void bypassIsScopedToTheVendorPermissionAndCanBeDisabled() throws Exception {
         AppListPermission212.install(null);
         String service = "com.android.server.pm.permission.PermissionManagerService";
-        boolean a142 = WatchProfile.CURRENT.a142;
+        boolean a142 = WatchProfile.CURRENT.supportsNativeCompat();
         assertEquals(a142, XposedHelpers.hooks.containsKey(service + ".checkUidPermission"));
         assertEquals(a142, XposedHelpers.hooks.containsKey(service + ".checkPermission"));
         if (!a142) return;
@@ -133,11 +134,56 @@ public class AppListPermissionTest {
     }
 
     @Test
+    public void projectionRewriteAddsResolvableActionAndKeepsExtras() throws Exception {
+        Field target = MediaProjection212.class.getDeclaredField("sTarget");
+        target.setAccessible(true);
+        ComponentName component = new ComponentName("cn.classfruit.fixow.preview",
+                "cn.classfruit.fixow.MediaProjectionPermissionActivity");
+        target.set(null, component);
+        Intent intent = new Intent().setComponent(new ComponentName("com.android.systemui",
+                "com.android.systemui.media.MediaProjectionPermissionActivity"));
+        intent.putExtra("request-test", 7);
+        Method rewrite = MediaProjection212.class.getDeclaredMethod("rewrite", Intent.class);
+        rewrite.setAccessible(true);
+        rewrite.invoke(null, intent);
+        assertEquals(component, intent.getComponent());
+        assertEquals("cn.classfruit.fixow.action.MEDIA_PROJECTION_PERMISSION", intent.getAction());
+        assertEquals(7, intent.getIntExtra("request-test", -1));
+    }
+
+    @Test
+    public void projectionTargetUsesInstalledMetadataAndRetriesAfterBoot() throws Exception {
+        String pkg = "cn.classfruit.fixow.preview";
+        android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
+        info.packageName = pkg;
+        info.applicationInfo = new android.content.pm.ApplicationInfo();
+        info.applicationInfo.packageName = pkg;
+        info.applicationInfo.uid = 19001;
+        ActivityInfo activity = new ActivityInfo();
+        activity.packageName = pkg;
+        activity.name = "cn.classfruit.fixow.MediaProjectionPermissionActivity";
+        activity.applicationInfo = info.applicationInfo;
+        activity.enabled = true;
+        activity.exported = true;
+        info.activities = new ActivityInfo[]{activity};
+        org.robolectric.Shadows.shadowOf(RuntimeEnvironment.getApplication()
+                .getPackageManager()).installPackage(info);
+        assertTrue(MediaProjection212.resolveTarget(RuntimeEnvironment.getApplication()));
+        Field target = MediaProjection212.class.getDeclaredField("sTarget");
+        target.setAccessible(true);
+        assertEquals(new ComponentName(pkg, activity.name), target.get(null));
+        Method uid = MediaProjection212.class.getDeclaredMethod("isFixowUid", int.class);
+        uid.setAccessible(true);
+        assertTrue((Boolean) uid.invoke(null, 19001));
+        assertFalse((Boolean) uid.invoke(null, 0));
+    }
+
+    @Test
     public void switchDefaultsOnAndOnlyShowsForA142() {
         Settings.Secure.putInt(resolver, AppListPermission212.KEY, 1);
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
         Switch sw = activity.findViewById(R.id.sw_pms);
-        boolean a142 = WatchProfile.CURRENT.a142;
+        boolean a142 = WatchProfile.CURRENT.supportsNativeCompat();
         assertEquals(a142 ? View.VISIBLE : View.GONE, sw.getVisibility());
         assertEquals(a142 ? View.VISIBLE : View.GONE,
                 activity.findViewById(R.id.tv_hdr_vendor).getVisibility());
