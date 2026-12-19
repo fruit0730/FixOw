@@ -1,0 +1,8 @@
+<resources>
+    <color name="watch_background">#000000</color>
+    <color name="watch_surface">#ff262626</color>
+    <color name="watch_pressed">#35363C</color>
+    <color name="watch_accent">#476CFF</color>
+    <color name="watch_text">#FFFFFF</color>
+    <color name="watch_secondary">#ADB0BA</color>
+</resources>

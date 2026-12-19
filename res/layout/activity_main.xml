@@ -1,340 +1,81 @@
-<?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:text="@string/subtitle"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:text="@string/hdr_notif"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <Switch
-            android:id="@+id/sw_bypass"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_bypass"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_icon"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_icon"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_canpost"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_canpost"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_nomode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_nomode"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_nomute"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_nomute"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_offwrist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_offwrist"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_keepopen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_keepopen"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_stale"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_stale"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_ntf_nosellclear"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_ntf_nosellclear"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/tv_hdr_vendor"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/hdr_vendor"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <Switch
-            android:id="@+id/sw_pms"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_pms"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_theme"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_theme"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_settings"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_settings"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_temp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_temp"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_wlan"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/sw_wlan"
-            android:textSize="15sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/hdr_sysui"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/hdr_pm"
-            android:textSize="13sp" />
-
-        <Button
-            android:id="@+id/btn_pm_shutdown"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_pm_shutdown"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/btn_pm_restart"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_pm_restart"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/btn_pm_smart"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_pm_smart"
-            android:textSize="14sp" />
-
-        <Button
-            android:id="@+id/btn_pm_sos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_pm_sos"
-            android:textSize="14sp" />
-
-        <Switch
-            android:id="@+id/sw_pm_nopoweroff"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_pm_nopoweroff"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_aod_color"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_aod_color"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_norlowbatt"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_norlowbatt"
-            android:textSize="15sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="4dp"
-            android:text="@string/hdr_glass"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <Switch
-            android:id="@+id/sw_tiles"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_tiles"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_bg"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_bg"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_notif"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_notif"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_detail"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_detail"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_vol"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_vol"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_glass_hc"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_glass_hc"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_lock"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_lock"
-            android:textSize="15sp" />
-
-        <Switch
-            android:id="@+id/sw_lock_bg"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sw_lock_bg"
-            android:textSize="15sp" />
-
-        <Button
-            android:id="@+id/btn_bg"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/btn_bg" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/label_blur"
-            android:textSize="13sp" />
-
-        <SeekBar
-            android:id="@+id/sb_blur"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:max="24" />
-
-        <Button
-            android:id="@+id/btn_style"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_style" />
-
-        <Button
-            android:id="@+id/btn_test"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/btn_test" />
-
-        <Button
-            android:id="@+id/btn_test_history"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_test_history"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/tv_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:textSize="11sp" />
-    </LinearLayout>
-</ScrollView>
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/watch_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/watch_background" android:orientation="vertical">
+    <include layout="@layout/watch_header" />
+    <ScrollView android:id="@+id/watch_scroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true" android:scrollbars="vertical" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp" android:paddingBottom="28dp">
+            <LinearLayout android:id="@+id/page_home" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/WatchBody" android:text="@string/subtitle" />
+                <TextView android:id="@+id/tv_device" style="@style/WatchBody" android:textColor="@color/watch_text" />
+                <Button android:id="@+id/nav_notifications" style="@style/WatchNavigation" android:text="@string/hdr_notif" android:drawableStart="@drawable/watch_notification" />
+                <Button android:id="@+id/nav_appearance" style="@style/WatchNavigation" android:text="@string/hdr_glass" android:drawableStart="@drawable/watch_appearance" />
+                <Button android:id="@+id/nav_power" style="@style/WatchNavigation" android:text="@string/hdr_sysui" android:drawableStart="@drawable/watch_power" />
+                <Button android:id="@+id/nav_system" style="@style/WatchNavigation" android:text="@string/hdr_vendor" android:drawableStart="@drawable/watch_system" />
+                <Button android:id="@+id/nav_tests" style="@style/WatchNavigation" android:text="@string/nav_tests" android:drawableStart="@drawable/watch_test" />
+                <Button android:id="@+id/nav_compatibility" style="@style/WatchNavigation" android:text="@string/nav_compatibility" android:drawableStart="@drawable/watch_compatibility" />
+                <Button android:id="@+id/nav_about" style="@style/WatchNavigation" android:text="@string/nav_about" android:drawableStart="@drawable/watch_about" />
+                <TextView style="@style/WatchBody" android:text="@string/home_hint" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_notifications" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/notification_hint" />
+                <Switch android:id="@+id/sw_bypass" style="@style/WatchSwitch" android:text="@string/sw_bypass" />
+                <Switch android:id="@+id/sw_icon" style="@style/WatchSwitch" android:text="@string/sw_icon" />
+                <Switch android:id="@+id/sw_ntf_canpost" style="@style/WatchSwitch" android:text="@string/sw_ntf_canpost" />
+                <Switch android:id="@+id/sw_ntf_nomode" style="@style/WatchSwitch" android:text="@string/sw_ntf_nomode" />
+                <Switch android:id="@+id/sw_ntf_nomute" style="@style/WatchSwitch" android:text="@string/sw_ntf_nomute" />
+                <Switch android:id="@+id/sw_ntf_offwrist" style="@style/WatchSwitch" android:text="@string/sw_ntf_offwrist" />
+                <Switch android:id="@+id/sw_ntf_keepopen" style="@style/WatchSwitch" android:text="@string/sw_ntf_keepopen" />
+                <Switch android:id="@+id/sw_ntf_stale" style="@style/WatchSwitch" android:text="@string/sw_ntf_stale" />
+                <Switch android:id="@+id/sw_ntf_nosellclear" style="@style/WatchSwitch" android:text="@string/sw_ntf_nosellclear" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_appearance" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/appearance_hint" />
+                <Switch android:id="@+id/sw_tiles" style="@style/WatchSwitch" android:text="@string/sw_tiles" />
+                <Switch android:id="@+id/sw_bg" style="@style/WatchSwitch" android:text="@string/sw_bg" />
+                <Switch android:id="@+id/sw_notif" style="@style/WatchSwitch" android:text="@string/sw_notif" />
+                <Switch android:id="@+id/sw_detail" style="@style/WatchSwitch" android:text="@string/sw_detail" />
+                <Switch android:id="@+id/sw_vol" style="@style/WatchSwitch" android:text="@string/sw_vol" />
+                <Switch android:id="@+id/sw_glass_hc" style="@style/WatchSwitch" android:text="@string/sw_glass_hc" />
+                <Switch android:id="@+id/sw_lock" style="@style/WatchSwitch" android:text="@string/sw_lock" />
+                <Switch android:id="@+id/sw_lock_bg" style="@style/WatchSwitch" android:text="@string/sw_lock_bg" />
+                <Button android:id="@+id/btn_bg" style="@style/WatchButton" android:text="@string/btn_bg" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:background="@drawable/watch_row" android:orientation="vertical" android:padding="12dp">
+                    <TextView android:id="@+id/tv_blur_value" style="@style/WatchBody" android:text="@string/label_blur" android:textColor="@color/watch_text" android:layout_marginBottom="0dp" />
+                    <SeekBar android:id="@+id/sb_blur" android:layout_width="match_parent" android:layout_height="48dp" android:max="24" android:contentDescription="@string/label_blur" />
+                </LinearLayout>
+                <Button android:id="@+id/btn_style" style="@style/WatchButton" android:text="@string/btn_style" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_power" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/power_hint" />
+                <Button android:id="@+id/btn_pm_shutdown" style="@style/WatchButton" android:text="@string/btn_pm_shutdown" />
+                <Button android:id="@+id/btn_pm_restart" style="@style/WatchButton" android:text="@string/btn_pm_restart" />
+                <Button android:id="@+id/btn_pm_smart" style="@style/WatchButton" android:text="@string/btn_pm_smart" />
+                <Button android:id="@+id/btn_pm_sos" style="@style/WatchButton" android:text="@string/btn_pm_sos" />
+                <Switch android:id="@+id/sw_pm_nopoweroff" style="@style/WatchSwitch" android:text="@string/sw_pm_nopoweroff" />
+                <Switch android:id="@+id/sw_aod_color" style="@style/WatchSwitch" android:text="@string/sw_aod_color" />
+                <Switch android:id="@+id/sw_norlowbatt" style="@style/WatchSwitch" android:text="@string/sw_norlowbatt" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_system" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/vendor_hint" android:id="@+id/tv_hdr_vendor" />
+                <Switch android:id="@+id/sw_pms" style="@style/WatchSwitch" android:text="@string/sw_pms" />
+                <Switch android:id="@+id/sw_theme" style="@style/WatchSwitch" android:text="@string/sw_theme" />
+                <Switch android:id="@+id/sw_settings" style="@style/WatchSwitch" android:text="@string/sw_settings" />
+                <Switch android:id="@+id/sw_temp" style="@style/WatchSwitch" android:text="@string/sw_temp" />
+                <Switch android:id="@+id/sw_wlan" style="@style/WatchSwitch" android:text="@string/sw_wlan" />
+                <TextView style="@style/WatchBody" android:text="@string/vendor_unavailable" android:id="@+id/tv_vendor_unavailable" />
+                <TextView style="@style/WatchBody" android:text="@string/temperature_hint" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_tests" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/test_hint" />
+                <Button android:id="@+id/btn_test" style="@style/WatchButton" android:text="@string/btn_test" />
+                <Button android:id="@+id/btn_test_history" style="@style/WatchButton" android:text="@string/btn_test_history" android:visibility="gone" />
+                <TextView style="@style/WatchBody" android:text="@string/scope_hint" />
+                <TextView style="@style/WatchBody" android:text="@string/defaults_hint" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/page_compatibility" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView style="@style/WatchBody" android:text="@string/compatibility_hint" />
+                <TextView android:id="@+id/tv_status" style="@style/WatchBody" android:textColor="@color/watch_text" android:textIsSelectable="true" />
+                <TextView style="@style/WatchBody" android:text="@string/compatibility_disclaimer" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

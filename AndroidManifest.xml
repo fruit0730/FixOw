@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="cn.classfruit.fixow"
-    android:versionCode="10"
-    android:versionName="2.8">
+    android:versionCode="11"
+    android:versionName="2.9">
     <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <queries>
@@ -21,12 +21,16 @@
         <activity
             android:name="cn.classfruit.fixow.MainActivity"
             android:exported="true"
-            android:theme="@android:style/Theme.Material.NoActionBar">
+            android:theme="@style/Theme.FixOw.Watch">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name="cn.classfruit.fixow.AboutActivity"
+            android:exported="false"
+            android:theme="@style/Theme.FixOw.Watch" />
         <activity
             android:name="cn.classfruit.fixow.MediaProjectionPermissionActivity"
             android:exported="true"

@@ -31,6 +31,13 @@ public class MainActivity extends Activity {
     private static final String K_BLUR = "fixow_blur";
     private static final String K_STYLE = "fixow_style";
     private Button btnStyle;
+    private int currentPage;
+    private static final int[] PAGES = {R.id.page_home, R.id.page_notifications,
+            R.id.page_appearance, R.id.page_power, R.id.page_system, R.id.page_tests,
+            R.id.page_compatibility};
+    private static final int[] TITLES = {R.string.app_name, R.string.hdr_notif,
+            R.string.hdr_glass, R.string.hdr_sysui, R.string.hdr_vendor,
+            R.string.nav_tests, R.string.nav_compatibility};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -111,6 +118,8 @@ public class MainActivity extends Activity {
             findViewById(R.id.tv_hdr_vendor).setVisibility(android.view.View.GONE);
         }
 
+        findViewById(R.id.tv_vendor_unavailable).setVisibility(
+                WatchProfile.CURRENT.supportsNativeCompat() ? android.view.View.GONE : android.view.View.VISIBLE);
         seedBg();
 
         Button btnBg = findViewById(R.id.btn_bg);
@@ -127,9 +136,11 @@ public class MainActivity extends Activity {
 
         SeekBar sb = findViewById(R.id.sb_blur);
         sb.setProgress(Settings.Secure.getInt(getContentResolver(), K_BLUR, 16));
+        updateBlurLabel(sb.getProgress());
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                updateBlurLabel(p);
             }
 
             @Override
@@ -176,44 +187,63 @@ public class MainActivity extends Activity {
             history.setOnClickListener(v -> fireTest(this, true));
         }
 
-        TextView status = findViewById(R.id.tv_status);
-        String profile = WatchProfile.CURRENT.supportsNativeCompat()
-                ? WatchProfile.CURRENT.label() + "\n"
-                + versionStatus("HeySystemUI", WatchProfile.SYSUI)
-                + versionStatus("Launcher", WatchProfile.LAUNCHER)
-                + versionStatus("健康中心", WatchProfile.HEALTH)
-                + "无线调试弹窗与 FuckTheme/FuckSettings 需勾选「设置」；FuckPMS 需勾选「系统框架」并整机重启；FuckSettings 的入口点击还需「系统框架」；FuckTemp 需「系统框架」+ HeySystemUI；FuckWLAN 需「系统框架」+「设置」。\n"
-                + (WatchProfile.CURRENT.a142 ? "模式开关影响勿扰时的振动、游泳时的弹窗和睡眠时的微信来电卡片。\n" : "OWW221 保留原通知模式、静音和摘腕规则映射。\n")
-                + "两次通知测试请间隔 4 秒。\n"
-                : WatchProfile.CURRENT.label() + "\n"
-                + versionStatus("HeySystemUI", WatchProfile.SYSUI)
-                + versionStatus("Launcher", WatchProfile.LAUNCHER)
-                + versionStatus("健康中心", WatchProfile.HEALTH);
-        status.setText(profile + "请在 LSPosed 勾选三个作用域。HeySystemUI 对应通知规则、详情、音量和锁屏，Launcher 对应面板和磁贴，健康中心对应健康页面。\n"
-                + "SystemUI 行为默认关闭。玻璃 UI 除锁屏背景模糊外默认开启。\n"
-                + "首次勾选作用域或覆盖安装后重启手表。调整玻璃设置后重新打开对应界面即可查看。\n"
-                + "测试通知不带 largeIcon，用于验证图标兜底。");
+        ((TextView) findViewById(R.id.tv_status)).setText(CompatibilityStatus.report(this));
+        ((TextView) findViewById(R.id.tv_device)).setText(getString(R.string.home_device,
+                android.os.Build.MODEL, android.os.Build.VERSION.RELEASE));
+        int[] navigation = {R.id.nav_notifications, R.id.nav_appearance, R.id.nav_power,
+                R.id.nav_system, R.id.nav_tests, R.id.nav_compatibility};
+        for (int i = 0; i < navigation.length; i++) {
+            final int page = i + 1;
+            findViewById(navigation[i]).setOnClickListener(v -> showPage(page));
+        }
+        findViewById(R.id.nav_about).setOnClickListener(v ->
+                startActivity(new Intent(this, AboutActivity.class)));
+        findViewById(R.id.btn_back).setOnClickListener(v -> onBackPressed());
+        showPage(savedInstanceState == null ? 0 : savedInstanceState.getInt("fixow.page", 0));
+        if (savedInstanceState != null) {
+            final int scroll = savedInstanceState.getInt("fixow.scroll", 0);
+            findViewById(R.id.watch_scroll).post(() ->
+                    ((android.widget.ScrollView) findViewById(R.id.watch_scroll)).scrollTo(0, scroll));
+        }
     }
 
-    private String versionStatus(String label, String pkg) {
-        try {
-            String version = getPackageManager().getPackageInfo(pkg, 0).versionName;
-            return label + " " + version + (WatchProfile.CURRENT.matchesVersion(pkg, version)
-                    ? " · 版本匹配\n" : " · 版本不同，Hook 已跳过\n");
-        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            return label + " · 找不到系统应用\n";
+    private void showPage(int page) {
+        currentPage = page >= 0 && page < PAGES.length ? page : 0;
+        for (int i = 0; i < PAGES.length; i++) {
+            findViewById(PAGES[i]).setVisibility(i == currentPage
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
         }
+        ((TextView) findViewById(R.id.tv_page_title)).setText(TITLES[currentPage]);
+        setTitle(TITLES[currentPage]);
+        findViewById(R.id.btn_back).setVisibility(currentPage == 0
+                ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+        ((android.widget.ScrollView) findViewById(R.id.watch_scroll)).scrollTo(0, 0);
+    }
+
+    @Override public void onBackPressed() {
+        if (currentPage != 0) showPage(0);
+        else super.onBackPressed();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putInt("fixow.page", currentPage);
+        out.putInt("fixow.scroll", ((android.widget.ScrollView) findViewById(R.id.watch_scroll)).getScrollY());
+        super.onSaveInstanceState(out);
+    }
+
+    private void updateBlurLabel(int value) {
+        ((TextView) findViewById(R.id.tv_blur_value)).setText(getString(R.string.blur_value, value));
     }
 
     private static final String[] PM_MODES = {"跟随系统", "仅解锁显示", "仅锁屏显示", "始终隐藏"};
 
     private void bindCycle(int id, final String key, final String label) {
         final Button b = findViewById(id);
-        b.setText(label + PM_MODES[readMode(key)]);
+        b.setText(label + "\n" + PM_MODES[readMode(key)]);
         b.setOnClickListener(v -> {
             int m = (readMode(key) + 1) % PM_MODES.length;
             writeInt(key, m);
-            b.setText(label + PM_MODES[readMode(key)]);
+            b.setText(label + "\n" + PM_MODES[readMode(key)]);
         });
     }
 
@@ -243,7 +273,7 @@ public class MainActivity extends Activity {
     private void updateStyleLabel() {
         int st = Settings.Secure.getInt(getContentResolver(), K_STYLE, 0);
         String[] names = {"浅色玻璃", "深色玻璃", "极简"};
-        if (btnStyle != null) btnStyle.setText("风格：" + names[st >= 0 && st < names.length ? st : 0]);
+        if (btnStyle != null) btnStyle.setText("玻璃风格\n" + names[st >= 0 && st < names.length ? st : 0]);
     }
 
     private void seedBg() {

@@ -1,0 +1,23 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/watch_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/watch_background" android:orientation="vertical">
+    <include layout="@layout/watch_header" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="28dp">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center_horizontal" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:src="@drawable/ic_fixow" android:contentDescription="@null" />
+            <TextView style="@style/WatchBody" android:text="@string/app_name" android:gravity="center" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/watch_text" android:layout_marginBottom="4dp" />
+            <TextView android:id="@+id/tv_version" style="@style/WatchBody" android:gravity="center" />
+            <TextView style="@style/WatchBody" android:text="@string/about_description" />
+            <TextView style="@style/WatchBody" android:text="@string/about_developer" android:textColor="@color/watch_text" android:accessibilityHeading="true" />
+            <TextView android:id="@+id/tv_maintainer" style="@style/WatchBody" android:background="@drawable/watch_row" android:padding="12dp" android:layout_marginBottom="6dp" android:text="@string/about_maintainer" android:textColor="@color/watch_text" android:textIsSelectable="true" />
+            <TextView android:id="@+id/tv_contributor" style="@style/WatchBody" android:background="@drawable/watch_row" android:padding="12dp" android:layout_marginBottom="6dp" android:text="@string/about_contributor" android:textColor="@color/watch_text" android:textIsSelectable="true" />
+            <TextView android:id="@+id/tv_ai_credit" style="@style/WatchBody" android:background="@drawable/watch_row" android:padding="12dp" android:layout_marginBottom="6dp" android:text="@string/about_ai" android:textColor="@color/watch_text" android:textIsSelectable="true" />
+            <TextView style="@style/WatchBody" android:text="@string/about_repository" />
+            <TextView android:id="@+id/tv_repository" style="@style/WatchBody" android:text="@string/project_label" android:textIsSelectable="true" />
+            <Button android:id="@+id/btn_open_project" style="@style/WatchButton" android:text="@string/open_project" />
+            <Button android:id="@+id/btn_copy_project" style="@style/WatchButton" android:text="@string/copy_project" />
+            <TextView style="@style/WatchBody" android:text="@string/about_compatibility" />
+            <TextView style="@style/WatchBody" android:text="@string/compatibility_hint" />
+            <TextView style="@style/WatchBody" android:text="@string/about_safety" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

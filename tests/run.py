@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
         work / "cn/classfruit/fixow/R.java")
     cp = os.pathsep.join((str(classes), str(lib / "*")))
     run("javac", "-encoding", "UTF-8", "--release", "11", "-cp", str(ANDROID) + os.pathsep + cp,
-        "-d", classes, "tests/FixOwTest.java", "tests/AppListPermissionTest.java")
+        "-d", classes, *sorted(ROOT.glob("tests/*Test.java")))
     # Give Robolectric the same compiled layout, strings and drawable IDs as the app.
     props = classes / "com/android/tools/test_config.properties"
     props.parent.mkdir(parents=True, exist_ok=True)
@@ -72,4 +72,5 @@ with tempfile.TemporaryDirectory() as tmp:
         run("java", "-Dfixow.test.model=" + model, "-Drobolectric.usePreinstrumentedJars=false",
             "-Drobolectric.offline=true", "-Drobolectric.dependency.dir=" + str(lib),
             "-cp", cp, "org.junit.runner.JUnitCore",
-            "cn.classfruit.fixow.FixOwTest", "cn.classfruit.fixow.AppListPermissionTest")
+            "cn.classfruit.fixow.FixOwTest", "cn.classfruit.fixow.AppListPermissionTest",
+            "cn.classfruit.fixow.WatchUiTest")
