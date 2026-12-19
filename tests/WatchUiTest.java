@@ -92,6 +92,67 @@ public class WatchUiTest {
         assertEquals(1, Settings.Secure.getInt(resolver, "fixow_icon", -1));
     }
 
+    @Test public void chargeTapDefaultsOnOnlyForKnownA291AndCanBeDisabled() {
+        MainActivity main = Robolectric.buildActivity(MainActivity.class).setup().get();
+        main.findViewById(R.id.nav_power).performClick();
+        Switch toggle = main.findViewById(R.id.sw_charge_tap);
+        assertFalse(new WatchProfile(false, false).supportsChargeTap());
+        assertFalse(new WatchProfile(true, true).supportsChargeTap());
+        if (!"OWW221".equals(System.getProperty("fixow.test.model", "OWW221"))) {
+            assertEquals(View.GONE, toggle.getVisibility());
+            return;
+        }
+        assertTrue(toggle.isShown());
+        assertTrue(toggle.isChecked());
+        toggle.performClick();
+        assertFalse(ChargeTap.enabled(main));
+        toggle.performClick();
+        assertTrue(ChargeTap.enabled(main));
+    }
+
+    static class FakeManager {
+        int trigger = -1;
+        private void p(int reason) { trigger = reason; }
+    }
+
+    static class FakeCharge {
+        FakeManager c = new FakeManager();
+        View d;
+        boolean h = true;
+    }
+
+    @Test public void chargeTapUsesNativeKeyExitOnlyForVisibleRootAndRespectsLiveSetting()
+            throws Exception {
+        Activity a = Robolectric.buildActivity(Activity.class).setup().get();
+        FakeCharge charge = new FakeCharge();
+        charge.d = new View(a);
+        ChargeTap.Click click = new ChargeTap.Click(FakeCharge.class, FakeManager.class);
+        de.robv.android.xposed.XC_MethodHook.MethodHookParam param =
+                new de.robv.android.xposed.XC_MethodHook.MethodHookParam();
+        param.thisObject = charge;
+        param.args = new Object[]{charge.d};
+        param.setResult("stock");
+        click.beforeHookedMethod(param);
+        assertEquals(-1, charge.c.trigger);
+        a.setContentView(charge.d);
+        param.args[0] = a.getWindow().getDecorView();
+        click.beforeHookedMethod(param);
+        assertEquals(-1, charge.c.trigger);
+        param.args[0] = charge.d;
+        charge.h = false;
+        click.beforeHookedMethod(param);
+        assertEquals(-1, charge.c.trigger);
+        charge.h = true;
+        Settings.Secure.putInt(a.getContentResolver(), ChargeTap.KEY, 0);
+        click.beforeHookedMethod(param);
+        assertEquals(-1, charge.c.trigger);
+        assertEquals("stock", param.getResult());
+        Settings.Secure.putInt(a.getContentResolver(), ChargeTap.KEY, 1);
+        click.beforeHookedMethod(param);
+        assertEquals(1, charge.c.trigger);
+        assertNull(param.getResult());
+    }
+
     @Test public void powerMenuCyclesAllFourExistingModes() {
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         a.findViewById(R.id.nav_power).performClick();
@@ -109,7 +170,7 @@ public class WatchUiTest {
         Intent about = Shadow.<ShadowActivity>extract(main).getNextStartedActivity();
         assertEquals(AboutActivity.class.getName(), about.getComponent().getClassName());
         AboutActivity a = Robolectric.buildActivity(AboutActivity.class).setup().get();
-        assertTrue(((TextView) a.findViewById(R.id.tv_version)).getText().toString().contains("2.9"));
+        assertTrue(((TextView) a.findViewById(R.id.tv_version)).getText().toString().contains("3.0"));
         assertTrue(((TextView) a.findViewById(R.id.tv_maintainer)).getText().toString().contains("fruit0730"));
         assertTrue(((TextView) a.findViewById(R.id.tv_contributor)).getText().toString().contains("Furruka"));
         a.findViewById(R.id.btn_copy_project).performClick();

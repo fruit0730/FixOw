@@ -33,6 +33,6 @@
 
 Android 11 Robolectric 按 OWW221、OWW211、OWW212 运行。新增导航、页面恢复、设置保留、菜单模式、关于与项目操作、私有 Activity、版本匹配状态以及小屏和 1.3 倍字体布局检查。实际结果见本次提交对应的 GitHub Actions 运行。
 
-Preview 2.9 已使用与 2.8 相同的正常签名完成覆盖更新，安装后包管理器确认 versionCode 11 / versionName 2.9。更新时用户状态已变为 RUNNING_UNLOCKED，实机观察到关于页显示 fruit0730 与 Furruka 的署名。随后 Keyguard 再次显示，充电页面覆盖前台，未完成所有页面的实机触摸流程。未改动锁屏或授权要求。
+2.9 测试包 已使用与 2.8 相同的正常签名完成覆盖更新，安装后包管理器确认 versionCode 11 / versionName 2.9。更新时用户状态已变为 RUNNING_UNLOCKED，实机观察到关于页显示 fruit0730 与 Furruka 的署名。随后 Keyguard 再次显示，充电页面覆盖前台，未完成所有页面的实机触摸流程。未改动锁屏或授权要求。
 
-本地最终回归结果为 OWW221、OWW211、OWW212 各 37 项通过，共 111 项。签名构建已通过 APK 签名验证，与上一版 Preview 的签名证书一致。
+本地最终回归结果为 OWW221、OWW211、OWW212 各 37 项通过，共 111 项。签名构建已通过 APK 签名验证，与上一版测试包 的签名证书一致。

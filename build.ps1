@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Preview, [switch]$Unsigned)
+param([switch]$Unsigned)
 $ErrorActionPreference = 'Stop'
 $required = @('ANDROID_JAR', 'BUILD_TOOLS')
 if (-not $Unsigned) { $required += @('KS', 'KS_PASS', 'KS_ALIAS') }
@@ -17,14 +17,8 @@ try {
     $output = Join-Path $PSScriptRoot ('out/' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force "$output/gen", "$output/classes", "$output/dex" | Out-Null
     Invoke-FixOwBuildCommand "$env:BUILD_TOOLS/aapt2.exe" @('compile', '--dir', 'res', '-o', "$output/res.zip")
-    $manifest = Join-Path $output 'AndroidManifest.xml'
-    $manifestText = Get-Content -LiteralPath 'AndroidManifest.xml' -Raw
-    $apk = if ($Preview) { 'FixOw-preview.apk' } elseif ($Unsigned) { 'FixOw-unsigned.apk' } else { 'FixOw.apk' }
-    if ($Preview) {
-        $manifestText = $manifestText.Replace('package="cn.classfruit.fixow"', 'package="cn.classfruit.fixow.preview"').Replace('android:label="@string/app_name"', 'android:label="FixOw Preview"')
-    }
-    [IO.File]::WriteAllText($manifest, $manifestText, [Text.UTF8Encoding]::new($false))
-    Invoke-FixOwBuildCommand "$env:BUILD_TOOLS/aapt2.exe" @('link', '-o', "$output/base.apk", '--manifest', $manifest, '--custom-package', 'cn.classfruit.fixow', '-I', $env:ANDROID_JAR, '--java', "$output/gen", '-A', 'assets', "$output/res.zip")
+    $apk = if ($Unsigned) { 'FixOw-unsigned.apk' } else { 'FixOw.apk' }
+    Invoke-FixOwBuildCommand "$env:BUILD_TOOLS/aapt2.exe" @('link', '-o', "$output/base.apk", '--manifest', 'AndroidManifest.xml', '-I', $env:ANDROID_JAR, '--java', "$output/gen", '-A', 'assets', "$output/res.zip")
     $sources = @(Get-ChildItem 'src/cn/classfruit/fixow/*.java' | ForEach-Object FullName)
     Invoke-FixOwBuildCommand 'javac' (@('-encoding', 'UTF-8', '--release', '11', '-classpath', $env:ANDROID_JAR, '-sourcepath', 'stubs', '-d', "$output/classes") + $sources + @("$output/gen/cn/classfruit/fixow/R.java"))
     $classes = @(Get-ChildItem "$output/classes/cn/classfruit/fixow/*.class" | ForEach-Object FullName)

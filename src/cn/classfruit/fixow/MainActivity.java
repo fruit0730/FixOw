@@ -87,6 +87,13 @@ public class MainActivity extends Activity {
         bind0(R.id.sw_ntf_keepopen, "fixow_ntf_keepopen");
         bind0(R.id.sw_ntf_stale, "fixow_ntf_stale");
         bind0(R.id.sw_ntf_nosellclear, "fixow_ntf_nosellclear");
+        Switch chargeTap = findViewById(R.id.sw_charge_tap);
+        if (WatchProfile.CURRENT.supportsChargeTap()) {
+            chargeTap.setChecked(ChargeTap.enabled(this));
+            chargeTap.setOnCheckedChangeListener((b, v) -> write(ChargeTap.KEY, v));
+        } else {
+            chargeTap.setVisibility(android.view.View.GONE);
+        }
         bind0(R.id.sw_pm_nopoweroff, "fixow_pm_nopoweroff");
         bindCycle(R.id.btn_pm_shutdown, "fixow_pm_shutdown", getString(R.string.btn_pm_shutdown));
         bindCycle(R.id.btn_pm_restart, "fixow_pm_restart", getString(R.string.btn_pm_restart));

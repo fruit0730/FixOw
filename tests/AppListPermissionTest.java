@@ -137,7 +137,7 @@ public class AppListPermissionTest {
     public void projectionRewriteAddsResolvableActionAndKeepsExtras() throws Exception {
         Field target = MediaProjection212.class.getDeclaredField("sTarget");
         target.setAccessible(true);
-        ComponentName component = new ComponentName("cn.classfruit.fixow.preview",
+        ComponentName component = new ComponentName("cn.classfruit.fixow",
                 "cn.classfruit.fixow.MediaProjectionPermissionActivity");
         target.set(null, component);
         Intent intent = new Intent().setComponent(new ComponentName("com.android.systemui",
@@ -153,7 +153,7 @@ public class AppListPermissionTest {
 
     @Test
     public void projectionTargetUsesInstalledMetadataAndRetriesAfterBoot() throws Exception {
-        String pkg = "cn.classfruit.fixow.preview";
+        String pkg = "cn.classfruit.fixow";
         android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
         info.packageName = pkg;
         info.applicationInfo = new android.content.pm.ApplicationInfo();

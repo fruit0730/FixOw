@@ -112,6 +112,7 @@ public class Hook implements IXposedHookLoadPackage {
             hookSbnIcon(lp);
             hookKeyguardState(lp);
             hookPowerMenu(lp);
+            if (P.supportsChargeTap()) ChargeTap.install(lp.classLoader);
             hookNotifRules(lp);
             hookSysuiMisc(lp);
             hookDetailCard(lp);

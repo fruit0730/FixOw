@@ -45,6 +45,7 @@
                 <Button android:id="@+id/btn_style" style="@style/WatchButton" android:text="@string/btn_style" />
             </LinearLayout>
             <LinearLayout android:id="@+id/page_power" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <Switch android:id="@+id/sw_charge_tap" style="@style/WatchSwitch" android:text="@string/sw_charge_tap" />
                 <TextView style="@style/WatchBody" android:text="@string/power_hint" />
                 <Button android:id="@+id/btn_pm_shutdown" style="@style/WatchButton" android:text="@string/btn_pm_shutdown" />
                 <Button android:id="@+id/btn_pm_restart" style="@style/WatchButton" android:text="@string/btn_pm_restart" />

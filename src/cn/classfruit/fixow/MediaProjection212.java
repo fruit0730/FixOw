@@ -21,14 +21,13 @@ final class MediaProjection212 {
     private static final String MISSING_PACKAGE = "com.android.systemui";
     private static final String MISSING_ACTIVITY =
             "com.android.systemui.media.MediaProjectionPermissionActivity";
-    private static final String[] FIXOW_PACKAGES = {
-            "cn.classfruit.fixow.preview", "cn.classfruit.fixow"};
+    private static final String FIXOW_PACKAGE = "cn.classfruit.fixow";
     private static final String TARGET_ACTIVITY =
             "cn.classfruit.fixow.MediaProjectionPermissionActivity";
     private static final String PERMISSION =
             "android.permission.MANAGE_MEDIA_PROJECTION";
     private static volatile ComponentName sTarget;
-    private static volatile int[] sFixowUids = new int[0];
+    private static volatile int sFixowUid = -1;
 
     private MediaProjection212() {}
 
@@ -141,11 +140,7 @@ final class MediaProjection212 {
     }
 
     private static boolean isFixowUid(int uid) {
-        int[] uids = sFixowUids;
-        for (int value : uids) {
-            if (value == uid) return true;
-        }
-        return false;
+        return uid >= 0 && uid == sFixowUid;
     }
 
     private static void startResolver() {
@@ -174,21 +169,13 @@ final class MediaProjection212 {
         PackageManager pm = context.getPackageManager();
         int flags = PackageManager.MATCH_DIRECT_BOOT_AWARE
                 | PackageManager.MATCH_DIRECT_BOOT_UNAWARE;
-        ComponentName target = null;
-        int[] uids = new int[FIXOW_PACKAGES.length];
-        int count = 0;
-        for (String pkg : FIXOW_PACKAGES) {
-            try {
-                ComponentName candidate = new ComponentName(pkg, TARGET_ACTIVITY);
-                pm.getActivityInfo(candidate, flags);
-                if (target == null) target = candidate;
-                int uid = pm.getPackageUid(pkg, flags);
-                uids[count++] = uid;
-            } catch (PackageManager.NameNotFoundException ignored) {
-            }
+        ComponentName target = new ComponentName(FIXOW_PACKAGE, TARGET_ACTIVITY);
+        try {
+            pm.getActivityInfo(target, flags);
+            sFixowUid = pm.getPackageUid(FIXOW_PACKAGE, flags);
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return false;
         }
-        if (target == null || count == 0) return false;
-        sFixowUids = java.util.Arrays.copyOf(uids, count);
         if (!target.equals(sTarget)) {
             XposedBridge.log("FixOw: media projection target " + target.flattenToShortString());
         }

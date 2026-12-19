@@ -4,6 +4,12 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 
 > 仅供个人学习与研究使用。修改系统 UI 存在风险，请自行备份并可随时停用模块回滚。
 
+## 3.0 正式版
+
+在 OWW221 A.291 上，轻点充电画面即可回到原来的页面。开关位于 **电源与显示 → 轻点关闭充电动画**，默认开启，关闭后恢复系统的点击行为。只关闭本次动画，充电、锁屏和充电异常提醒由系统继续处理。此功能要求 HeySystemUI 版本为 `3.0.0_5b0396d_260914`，OWW211/212 暂不显示该开关。
+
+正式包为 `cn.classfruit.fixow`，versionCode 12。请在 LSPosed 中启用正式包并确认作用域包含 HeySystemUI，重启后生效。原有设置保存在 Settings.Secure 中。Android 常规覆盖安装要求签名兼容，请妥善保管签名密钥。
+
 ## 2.9 手表设置界面
 
 模块设置参照 OWW221 A.291 原生设置的黑底、灰色圆角列表和蓝色开关重新整理。首页分为通知提醒、玻璃外观、电源与显示、系统兼容、测试与使用、兼容状态，并提供独立关于页面。界面升级保留原有 Settings.Secure 配置。
@@ -16,9 +22,9 @@ LSPosed 模块：为 OPPO Watch（ColorOS Watch / Android 11，实测 OWW221）�
 
 基于 ow211 分支，合并 OWW211/212 新增功能并适配 OWW221_11_A.291。通知和玻璃界面继续使用 OWW221 独立映射，三个系统应用均检查完整版本。设置、系统框架、网络栈与存储管理器兼容范围及实测记录见 [OWW221 A.291](docs/OWW221-A291.md)。
 
-版本为 2.8 / versionCode 10，保留 Settings.Secure 中原有配置。新增系统兼容开关沿用 ow211 分支的默认开启状态。正式覆盖升级需要原密钥签名，可用独立包名 Preview 并存验证。
+版本为 2.8 / versionCode 10，保留 Settings.Secure 中原有配置。新增系统兼容开关沿用 ow211 分支的默认开启状态。
 
-Windows 支持 PowerShell 构建，配置环境变量后运行 `./build.ps1`。只构建未签名正式包可运行 `./build.ps1 -Unsigned`。独立包名构建可运行 `./build.ps1 -Preview`，需要提供单独的签名密钥。
+Windows 支持 PowerShell 构建，配置环境变量后运行 `./build.ps1`。只构建未签名正式包可运行 `./build.ps1 -Unsigned`。
 
 ## OWW211 / OWW212 A.142
 

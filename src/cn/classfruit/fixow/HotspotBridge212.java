@@ -4,7 +4,6 @@ import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -285,28 +284,9 @@ final class HotspotBridge212 {
 
     private static Intent command(Context c, String cmd) {
         Intent i = new Intent(ACTION);
-        String pkg = modulePackage(c);
-        if (pkg != null) i.setComponent(new ComponentName(pkg, RECEIVER));
+        i.setComponent(new ComponentName("cn.classfruit.fixow", RECEIVER));
         i.putExtra("cmd", cmd);
         return i;
-    }
-
-    private static String modulePackage(Context c) {
-        try {
-            java.security.CodeSource cs = HotspotBridge212.class.getProtectionDomain().getCodeSource();
-            if (cs != null && cs.getLocation() != null) {
-                String path = new java.io.File(cs.getLocation().toURI()).getAbsolutePath();
-                android.content.pm.PackageInfo pi = c.getPackageManager().getPackageArchiveInfo(path, 0);
-                if (pi != null && pi.packageName != null) return pi.packageName;
-            }
-        } catch (Throwable ignored) {}
-        for (String cand : new String[]{"cn.classfruit.fixow.preview", "cn.classfruit.fixow"}) {
-            try {
-                ApplicationInfo ai = c.getPackageManager().getApplicationInfo(cand, 0);
-                if (ai.enabled) return cand;
-            } catch (Throwable ignored) {}
-        }
-        return null;
     }
 
     private static boolean send(Context c, Intent i) {

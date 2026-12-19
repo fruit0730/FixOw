@@ -55,6 +55,7 @@
     <string name="back">返回</string>
     <string name="notification_hint">通知行为默认关闭。图标补全与白名单开关沿用已有配置。</string>
     <string name="appearance_hint">玻璃风格用于系统界面。调整后重新打开对应页面即可查看。</string>
+    <string name="sw_charge_tap">轻点关闭充电动画</string>
     <string name="power_hint">点击条目切换显示方式。系统主动关机与锁屏限制仍由系统处理。</string>
     <string name="vendor_hint">这些选项需要相应 LSPosed 作用域。更改作用域后请重启手表。</string>
     <string name="vendor_unavailable">当前固件尚未确认系统兼容映射，相关开关已隐藏。请先查看兼容状态。</string>

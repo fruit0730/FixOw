@@ -19,6 +19,8 @@ final class WatchProfile {
         return display != null && display.matches("(?i)OWW221_11_A\\.291(?:_.*)?");
     }
 
+    boolean supportsChargeTap() { return a291 && !a142; }
+
     boolean supportsNativeCompat() { return a142 || a291; }
 
     String versionFor(String pkg) {

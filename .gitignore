@@ -15,5 +15,5 @@ FixOw.apk
 ks.jks
 
 out/
-FixOw-preview.apk
+FixOw-*.apk
 FixOw-unsigned.apk
